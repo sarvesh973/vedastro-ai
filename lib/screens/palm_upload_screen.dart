@@ -9,6 +9,7 @@ import '../providers/providers.dart';
 import '../services/ai_service.dart';
 import '../services/storage_service.dart';
 import '../services/analytics_service.dart';
+import '../services/palm_quality.dart';
 import 'dart:ui';
 import '../widgets/palm_guide_overlay.dart';
 import 'palm_result_screen.dart';
@@ -173,6 +174,47 @@ class _PalmUploadScreenState extends ConsumerState<PalmUploadScreen>
     return labels[index % labels.length];
   }
 
+  /// Show a dismissible warning when the client-side quality check
+  /// rejects a photo. No "upload anyway" escape hatch — the palm
+  /// reading is only as good as the photo, and shipping a bad one
+  /// just burns quota and trust.
+  Future<void> _showQualityWarning(String reason) async {
+    final c = PalmQuality.copyFor(reason);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          c.title,
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        content: Text(
+          c.body,
+          style: TextStyle(
+            color: AppColors.textSecondary.withOpacity(0.95),
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              c.cta,
+              style: const TextStyle(
+                color: AppColors.gold,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _pickImage(ImageSource source) async {
     if (!StorageService.canDoPalmReading) {
       _showPaywall();
@@ -188,6 +230,16 @@ class _PalmUploadScreenState extends ConsumerState<PalmUploadScreen>
       );
 
       if (image == null) return;
+
+      // Client-side quality gate BEFORE we burn the user's palm quota
+      // on a blurry/dark/no-hand photo. See lib/services/palm_quality
+      // for the Laplacian + brightness + skin-tone heuristics.
+      final quality = await PalmQuality.analyze(File(image.path));
+      if (!mounted) return;
+      if (!quality.isAcceptable) {
+        await _showQualityWarning(quality.reasonCode ?? 'blurry');
+        return;
+      }
 
       setState(() {
         _isAnalyzing = true;

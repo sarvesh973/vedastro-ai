@@ -24,6 +24,12 @@ class _UserDetailsScreenState extends ConsumerState<UserDetailsScreen> {
   final _nameController = TextEditingController();
   final _placeController = TextEditingController();
   final _timeController = TextEditingController();
+
+  // Set when the user picks a rough-time window instead of a precise
+  // time. Local-only for now; carried in UI so we could later tag the
+  // chart or warn the user that Lagna-dependent readings are
+  // approximate.
+  bool _timeIsApproximate = false;
   DateTime? _selectedDate;
 
   /// The place the user picked out of the suggestion list, when they did.
@@ -74,6 +80,131 @@ class _UserDetailsScreenState extends ConsumerState<UserDetailsScreen> {
     }
   }
 
+  /// Rough-time-of-birth sheet. Five chips, one picks → fills the
+  /// time field with a conventional mid-window time and marks the
+  /// entry as approximate (local-only; the server treats it the same
+  /// as any other time for now).
+  Future<void> _showRoughTimeSheet() async {
+    const options = [
+      ('Dawn',      '04:00 – 08:00',  '06:00'),
+      ('Morning',   '08:00 – 12:00',  '09:00'),
+      ('Afternoon', '12:00 – 16:00',  '13:00'),
+      ('Evening',   '16:00 – 20:00',  '18:00'),
+      ('Night',     '20:00 – 04:00',  '21:00'),
+    ];
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'When were you born, roughly?',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'We\'ll use a mid-window time. You can change it any time from your profile.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary.withOpacity(0.9),
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                for (final (label, range, time) in options)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: InkWell(
+                      onTap: () => Navigator.of(ctx).pop(time),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceLight,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color:
+                                AppColors.goldLight.withOpacity(0.15),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    label,
+                                    style: const TextStyle(
+                                      color: AppColors.textPrimary,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    range,
+                                    style: TextStyle(
+                                      color: AppColors.textSecondary
+                                          .withOpacity(0.85),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              time,
+                              style: const TextStyle(
+                                color: AppColors.goldLight,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 4),
+                Text(
+                  'Birth time changes Lagna. A rough guess still puts you in the right 2-hour window most of the time.',
+                  style: TextStyle(
+                    color: AppColors.textMuted.withOpacity(0.9),
+                    fontSize: 11,
+                    fontStyle: FontStyle.italic,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _timeController.text = picked;
+        _timeIsApproximate = true;
+      });
+    }
+  }
+
   Future<void> _pickTime() async {
     final time = await showTimePicker(
       context: context,
@@ -95,6 +226,7 @@ class _UserDetailsScreenState extends ConsumerState<UserDetailsScreen> {
     if (time != null) {
       setState(() {
         _timeController.text = time.format(context);
+        _timeIsApproximate = false;
       });
     }
   }
@@ -343,7 +475,39 @@ class _UserDetailsScreenState extends ConsumerState<UserDetailsScreen> {
                   .animate()
                   .fadeIn(duration: 400.ms, delay: 450.ms),
 
-              const SizedBox(height: 24),
+              // "I don't know my exact time" branch — opens a sheet of
+              // 5 rough-time windows (Dawn/Morning/Afternoon/Evening/
+              // Night) each mapping to a sensible fixed time. The chart
+              // still works — Lagna changes every ~2 hours, so a
+              // same-window guess lands the user in their actual Lagna
+              // most of the time. More precise entries via the time
+              // picker above always win.
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _showRoughTimeSheet,
+                  icon: const Icon(Icons.help_outline,
+                      color: AppColors.textMuted, size: 16),
+                  label: const Text(
+                    'I don\'t know my exact time',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      decoration: TextDecoration.underline,
+                      decorationColor: AppColors.textMuted,
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 4),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ).animate().fadeIn(duration: 400.ms, delay: 500.ms),
+
+              const SizedBox(height: 14),
 
               // Place of Birth (required) — uses OSM Nominatim suggestions
               // so users get a "type-ahead" experience like Uber/Swiggy.

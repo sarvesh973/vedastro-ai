@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../services/home_daily_service.dart';
 import '../theme/app_theme.dart';
 import 'glass_card.dart';
+import 'moon_phase_image.dart';
+import 'nakshatra_image.dart';
 
 /// The Home screen's dynamic read: headline + three short lines, one
 /// marked as "checkable by evening", plus a Mulank line and a Moon-
@@ -117,31 +119,47 @@ class _MoonBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = [
-      if (nakshatra.isNotEmpty) nakshatra,
       if (sign.isNotEmpty) sign,
       if (illumination != null) '${illumination}% ${waxing ? "waxing" : "waning"}',
     ].join(' · ');
+    final phase = illumination != null
+        ? phaseFromIllumination(illumination!.toDouble(), waxing)
+        : MoonPhase.waxingCrescent;
     return Row(
       children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: const BoxDecoration(
-            color: AppColors.purpleLight,
-            shape: BoxShape.circle,
-          ),
-        ),
-        const SizedBox(width: 8),
+        if (nakshatra.isNotEmpty) ...[
+          NakshatraImage(name: nakshatra, size: 22),
+          const SizedBox(width: 8),
+        ],
+        MoonPhaseImage(phase: phase, size: 20),
+        const SizedBox(width: 10),
         Flexible(
-          child: Text(
-            label,
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 11.5,
-              letterSpacing: 0.3,
-              fontWeight: FontWeight.w500,
-            ),
-            overflow: TextOverflow.ellipsis,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (nakshatra.isNotEmpty)
+                Text(
+                  nakshatra,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.3,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              if (label.isNotEmpty)
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: AppColors.textSecondary.withOpacity(0.85),
+                    fontSize: 10.5,
+                    letterSpacing: 0.3,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
           ),
         ),
       ],

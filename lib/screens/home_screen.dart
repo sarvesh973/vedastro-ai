@@ -25,6 +25,7 @@ import '../widgets/mulank_card.dart';
 import '../widgets/daily_read_card.dart';
 import '../widgets/yesterday_we_said_card.dart';
 import '../services/home_daily_service.dart';
+import 'first_insight_screen.dart';
 import 'legal_screen.dart';
 import 'subscription_screen.dart';
 import '../models/subscription_plan.dart';
@@ -124,9 +125,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // immediately. AiService.getHoroscope() will hit the local cache
     // first (instant if cached today) before calling the server.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeShowFirstInsight();
       _loadDailyVibe();
       _loadHomeDaily();
     });
+  }
+
+  /// First-launch gate. If the user hasn't seen their First Insight
+  /// reveal yet AND their profile is complete enough to compute a
+  /// chart, replace this HomeScreen with FirstInsightScreen. The
+  /// reveal marks its own 'shown' flag and routes back to a fresh
+  /// HomeScreen, so there's no loop on the second hit.
+  Future<void> _maybeShowFirstInsight() async {
+    final profile = ref.read(userProfileProvider);
+    if (profile == null || profile.dobFormatted.isEmpty) return;
+    final shown = await FirstInsightScreen.hasBeenShown();
+    if (shown || !mounted) return;
+    Navigator.of(context).pushReplacement(
+      MPageRoute(page: const FirstInsightScreen()),
+    );
   }
 
   Future<void> _loadHomeDaily() async {
