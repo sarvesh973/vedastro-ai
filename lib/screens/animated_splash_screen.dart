@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/app_theme.dart';
 import '../services/storage_service.dart';
 import '../services/auth_service.dart';
+import '../services/family_sync_service.dart';
 import '../services/notification_service.dart';
 import '../services/promo_config.dart';
 import '../services/promo_service.dart';
@@ -12,6 +13,7 @@ import 'home_screen.dart';
 import 'login_screen.dart';
 import 'onboarding_screen.dart';
 import 'user_details_screen.dart';
+import 'language_selection_screen.dart';
 
 /// Plays right after the native splash. Holds the Om-mandala in place,
 /// then fades + shimmers in the "moksha" wordmark and tagline. After ~2.5s
@@ -36,6 +38,16 @@ class _AnimatedSplashScreenState extends ConsumerState<AnimatedSplashScreen> {
     // tagline reveal (700ms) + breathing pause (800ms) ≈ 2500ms.
     await Future.delayed(const Duration(milliseconds: 2500));
     if (!mounted) return;
+
+    // Fresh-install family-sync. Pulls Firestore family docs into the
+    // local list when it's empty but the user is signed in — this is
+    // the only path that recovers family members on a new device /
+    // reinstall. No-op otherwise. The result would come back into our
+    // currentProfile provider automatically on the next splash tick,
+    // but we also force-refresh the providers below.
+    if (AuthService.isLoggedIn || StorageService.isLoggedIn) {
+      await FamilySyncService.maybePullOnFirstRun();
+    }
 
     final next = _resolveStartScreen();
     // A notification tap that cold-started the app is honoured only once
@@ -104,6 +116,13 @@ class _AnimatedSplashScreenState extends ConsumerState<AnimatedSplashScreen> {
     }
     if (!StorageService.hasProfile) {
       return const UserDetailsScreen(fromOnboarding: true);
+    }
+    // Language is a first-run gate only AFTER onboarding + login +
+    // profile are complete, so new users pick their language right
+    // before they see the real app and never have to navigate back
+    // through signup to change it. Once chosen, this is skipped.
+    if (!StorageService.hasChosenLanguage) {
+      return const LanguageSelectionScreen();
     }
     return const HomeScreen();
   }

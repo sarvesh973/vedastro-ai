@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user_profile.dart';
 import '../models/subscription_plan.dart';
@@ -66,9 +68,19 @@ class StorageService {
         .toList();
   }
 
+  /// Callback invoked after every write to the local family profiles
+  /// list. Set by main.dart to FamilySyncService.syncLocalToRemote so
+  /// mutations propagate to Firestore, without StorageService itself
+  /// having to import the sync layer (which already imports this one).
+  static Future<void> Function()? onFamilyProfilesChanged;
+
   static Future<void> _saveFamilyProfiles() async {
     final jsonList = _familyProfiles.map((p) => p.toJsonString()).toList();
     await _prefs?.setStringList(_keyFamilyProfiles, jsonList);
+    // Fire-and-forget. The sync service swallows its own errors so a
+    // flaky network never blocks a local family add.
+    final cb = onFamilyProfilesChanged;
+    if (cb != null) unawaited(cb());
   }
 
   static Future<void> addFamilyProfile(UserProfile profile) async {

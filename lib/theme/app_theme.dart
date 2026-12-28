@@ -21,6 +21,20 @@ class AppColors {
   static const Color success = Color(0xFF10B981);
 }
 
+/// Typography helpers.
+///
+/// `AppTypography.hindi(base)` applies Tiro Devanagari Hindi to the
+/// given base style — a Devanagari serif commissioned by Google
+/// Fonts that reads warmly for long passages and renders conjuncts
+/// correctly (unlike Inter, which falls back to a generic Devanagari
+/// glyph set). Use anywhere Hindi content is likely to appear: the
+/// Daily read card's three lines when language == 'hindi', the
+/// language-selection sample, and any future Hindi onboarding copy.
+class AppTypography {
+  static TextStyle hindi(TextStyle base) =>
+      GoogleFonts.tiroDevanagariHindi(textStyle: base);
+}
+
 class AppTheme {
   static ThemeData get darkTheme {
     return ThemeData(

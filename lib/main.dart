@@ -10,6 +10,7 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'firebase_options.dart';
 import 'theme/app_theme.dart';
 import 'services/storage_service.dart';
+import 'services/family_sync_service.dart';
 import 'services/auth_service.dart';
 import 'services/firestore_service.dart';
 import 'services/analytics_service.dart';
@@ -72,6 +73,12 @@ void main() async {
 
     // Initialize persistent storage
     await StorageService.init();
+
+    // Wire local family-profile mutations to the Firestore sync
+    // service. Breaks a would-be import cycle (storage service can't
+    // import family_sync_service, which imports storage service).
+    StorageService.onFamilyProfilesChanged =
+        FamilySyncService.syncLocalToRemote;
 
     // Where this install came from. Must run before the first signup or
     // purchase event so those carry the source - the Play referrer is

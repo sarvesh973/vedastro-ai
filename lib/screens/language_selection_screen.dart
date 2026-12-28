@@ -141,6 +141,40 @@ class _LanguageSelectionScreenState
                     .slideY(
                         begin: 0.1, end: 0, duration: 500.ms, delay: 420.ms),
 
+                const SizedBox(height: 16),
+
+                // Hindi in Devanagari — rendered with Tiro Devanagari
+                // Hindi so the sample preview is honest about how
+                // conjuncts (रि, न्न) actually look in the app.
+                _LanguageCard(
+                  selected: _selected == 'hindi',
+                  onTap: () => setState(() => _selected = 'hindi'),
+                  icon: Icons.translate_rounded,
+                  title: 'हिंदी',
+                  subtitle: 'शुद्ध हिंदी, देवनागरी में।',
+                  sample: 'इस साल आपके दसवें भाव में करियर की अच्छी प्रगति दिख रही है।',
+                  accent: AppColors.gold,
+                  titleStyle: AppTypography.hindi(const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  )),
+                  subtitleStyle: AppTypography.hindi(const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                  )),
+                  sampleStyle: AppTypography.hindi(const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                    height: 1.55,
+                    fontStyle: FontStyle.italic,
+                  )),
+                )
+                    .animate()
+                    .fadeIn(duration: 500.ms, delay: 540.ms)
+                    .slideY(
+                        begin: 0.1, end: 0, duration: 500.ms, delay: 540.ms),
+
                 const Spacer(),
 
                 Center(
@@ -201,6 +235,12 @@ class _LanguageCard extends StatelessWidget {
   final String subtitle;
   final String sample;
   final Color accent;
+  // Optional per-field style overrides so the Hindi card can render
+  // its title / subtitle / sample in Tiro Devanagari without forcing
+  // the whole screen to switch fonts.
+  final TextStyle? titleStyle;
+  final TextStyle? subtitleStyle;
+  final TextStyle? sampleStyle;
 
   const _LanguageCard({
     required this.selected,
@@ -210,6 +250,9 @@ class _LanguageCard extends StatelessWidget {
     required this.subtitle,
     required this.sample,
     required this.accent,
+    this.titleStyle,
+    this.subtitleStyle,
+    this.sampleStyle,
   });
 
   @override
@@ -270,19 +313,21 @@ class _LanguageCard extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: titleStyle ??
+                            const TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         subtitle,
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 12.5,
-                        ),
+                        style: subtitleStyle ??
+                            const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12.5,
+                            ),
                       ),
                     ],
                   ),
@@ -330,12 +375,13 @@ class _LanguageCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       sample,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12.5,
-                        height: 1.45,
-                        fontStyle: FontStyle.italic,
-                      ),
+                      style: sampleStyle ??
+                          const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12.5,
+                            height: 1.45,
+                            fontStyle: FontStyle.italic,
+                          ),
                     ),
                   ),
                 ],
