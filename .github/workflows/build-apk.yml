@@ -39,6 +39,11 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          # Pinned to the last stable before the AGP-9 / Gradle-9.5
+          # floor bump (3.50.x) that would require a major Android
+          # toolchain migration — AGP 8.11.1 and Gradle 9.3.1 as
+          # pinned in android/ build cleanly on this one.
+          flutter-version: '3.35.5'
           channel: 'stable'
           cache: true
 
@@ -157,13 +162,11 @@ jobs:
           if [ "$RELEASE_BUILD" = "true" ]; then
             echo "Building RELEASE APK (for sideload + testing)..."
             flutter build apk --release \
-              --android-skip-build-dependency-validation \
               --obfuscate \
               --split-debug-info=build/symbols
           else
             echo "Building DEBUG APK (no keystore)..."
-            flutter build apk --debug \
-              --android-skip-build-dependency-validation
+            flutter build apk --debug
           fi
 
       # AAB (Android App Bundle) is the format Play Store requires for
@@ -174,7 +177,6 @@ jobs:
         run: |
           echo "Building RELEASE AAB for Play Store upload..."
           flutter build appbundle --release \
-            --android-skip-build-dependency-validation \
             --obfuscate \
             --split-debug-info=build/symbols
           ls -lh build/app/outputs/bundle/release/
