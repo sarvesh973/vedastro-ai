@@ -41,9 +41,10 @@ jobs:
         with:
           # Pinned to the last stable before the AGP-9 / Gradle-9.5
           # floor bump (3.50.x) that would require a major Android
-          # toolchain migration — AGP 8.11.1 and Gradle 9.3.1 as
-          # pinned in android/ build cleanly on this one.
-          flutter-version: '3.35.5'
+          # toolchain migration. 3.46.0 ships Dart 3.11 so timezone
+          # 0.11 and flutter_local_notifications 21+ still resolve,
+          # while the AGP floor check is still AGP 8-compatible.
+          flutter-version: '3.46.0'
           channel: 'stable'
           cache: true
 
