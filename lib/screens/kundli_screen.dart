@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../config/api_config.dart';
 import '../providers/providers.dart';
 import '../widgets/kundli_chart.dart';
+import '../widgets/mahadasha_progress_ring.dart';
 import '../models/user_profile.dart';
 import '../services/ai_service.dart';
 import 'user_details_screen.dart';
@@ -1185,6 +1186,12 @@ class _KundliScreenState extends ConsumerState<KundliScreen>
     final dasha = _chartData?['dasha'] as Map<String, dynamic>? ?? {};
     final maha = dasha['mahadasha']?.toString() ?? 'Unknown';
     final mahaEnd = dasha['mahadashaEnd']?.toString() ?? '';
+    // mahadashaStartLong is sent by the server as of the sky-daily
+    // commit; older cached charts (saved before that server deploy)
+    // don't have it. MahadashaProgressRing falls back to the planet's
+    // fixed Vimshottari length when so, so the ring still renders.
+    final mahaStartLong = dasha['mahadashaStartLong']?.toString();
+    final mahaEndLong = dasha['mahadashaEndLong']?.toString();
     final antar = dasha['antardasha']?.toString() ?? 'Unknown';
     final antarEnd = dasha['antardashaEnd']?.toString() ?? '';
     final pratyantar = dasha['pratyantar']?.toString() ?? '';
@@ -1222,7 +1229,18 @@ class _KundliScreenState extends ConsumerState<KundliScreen>
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
+          // Visual how-far-through-your-mahadasha ring. Sits above the
+          // tabular rows so the user sees the shape first, details below.
+          if (maha != 'Unknown')
+            Center(
+              child: MahadashaProgressRing(
+                planet: maha,
+                startIso: mahaStartLong,
+                endIso: mahaEndLong,
+              ),
+            ),
+          if (maha != 'Unknown') const SizedBox(height: 18),
           _dashaRow('Mahadasha', maha, mahaEnd),
           const SizedBox(height: 8),
           _dashaRow('Antardasha', antar, antarEnd),

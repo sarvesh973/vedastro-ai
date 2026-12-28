@@ -42,7 +42,7 @@ class DailyReadCard extends StatelessWidget {
           Text(
             data.headline,
             style: TextStyle(
-              color: AppTheme.textPrimary,
+              color: AppColors.textPrimary,
               fontSize: 19,
               fontWeight: FontWeight.w600,
               height: 1.25,
@@ -82,8 +82,8 @@ class _Line extends StatelessWidget {
           margin: const EdgeInsets.only(top: 2, right: 10),
           decoration: BoxDecoration(
             color: isCheckable
-                ? AppTheme.gold
-                : AppTheme.purpleAccent.withOpacity(0.35),
+                ? AppColors.gold
+                : AppColors.purpleAccent.withOpacity(0.35),
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -91,7 +91,7 @@ class _Line extends StatelessWidget {
           child: Text(
             text,
             style: TextStyle(
-              color: AppTheme.textPrimary.withOpacity(0.92),
+              color: AppColors.textPrimary.withOpacity(0.92),
               fontSize: 15,
               height: 1.35,
             ),
@@ -127,7 +127,7 @@ class _MoonBadge extends StatelessWidget {
           width: 7,
           height: 7,
           decoration: const BoxDecoration(
-            color: AppTheme.purpleLight,
+            color: AppColors.purpleLight,
             shape: BoxShape.circle,
           ),
         ),
@@ -136,7 +136,7 @@ class _MoonBadge extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              color: AppTheme.textSecondary,
+              color: AppColors.textSecondary,
               fontSize: 11.5,
               letterSpacing: 0.3,
               fontWeight: FontWeight.w500,
@@ -158,7 +158,7 @@ class _MulankStrip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppTheme.gold.withOpacity(0.08),
+        color: AppColors.gold.withOpacity(0.08),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -166,7 +166,7 @@ class _MulankStrip extends StatelessWidget {
           Text(
             'Mulank',
             style: TextStyle(
-              color: AppTheme.gold,
+              color: AppColors.gold,
               fontSize: 10,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.9,
@@ -177,7 +177,7 @@ class _MulankStrip extends StatelessWidget {
             child: Text(
               text,
               style: TextStyle(
-                color: AppTheme.textPrimary.withOpacity(0.88),
+                color: AppColors.textPrimary.withOpacity(0.88),
                 fontSize: 13,
                 fontStyle: FontStyle.italic,
               ),

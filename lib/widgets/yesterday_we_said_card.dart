@@ -64,10 +64,10 @@ class _YesterdayWeSaidCardState extends State<YesterdayWeSaidCard> {
       margin: const EdgeInsets.symmetric(vertical: 8),
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceLight.withOpacity(0.35),
+        color: AppColors.surfaceLight.withOpacity(0.35),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: AppTheme.divider.withOpacity(0.5),
+          color: AppColors.divider.withOpacity(0.5),
           width: 0.5,
         ),
       ),
@@ -77,7 +77,7 @@ class _YesterdayWeSaidCardState extends State<YesterdayWeSaidCard> {
           Text(
             header,
             style: const TextStyle(
-              color: AppTheme.textMuted,
+              color: AppColors.textMuted,
               fontSize: 10.5,
               letterSpacing: 1.0,
               fontWeight: FontWeight.w600,
@@ -87,7 +87,7 @@ class _YesterdayWeSaidCardState extends State<YesterdayWeSaidCard> {
           Text(
             firstLine,
             style: TextStyle(
-              color: AppTheme.textPrimary.withOpacity(0.85),
+              color: AppColors.textPrimary.withOpacity(0.85),
               fontSize: 14,
               height: 1.35,
             ),
@@ -98,7 +98,7 @@ class _YesterdayWeSaidCardState extends State<YesterdayWeSaidCard> {
           Text(
             footer,
             style: const TextStyle(
-              color: AppTheme.textMuted,
+              color: AppColors.textMuted,
               fontSize: 11,
               fontStyle: FontStyle.italic,
             ),
