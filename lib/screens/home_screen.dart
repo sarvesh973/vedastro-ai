@@ -22,6 +22,9 @@ import 'horoscope_screen.dart';
 import 'compat_screen.dart';
 import 'paywall_screen.dart';
 import '../widgets/mulank_card.dart';
+import '../widgets/daily_read_card.dart';
+import '../widgets/yesterday_we_said_card.dart';
+import '../services/home_daily_service.dart';
 import 'legal_screen.dart';
 import 'subscription_screen.dart';
 import '../models/subscription_plan.dart';
@@ -53,6 +56,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   // after the first launch of the day.
   List<String>? _dailyVibePoints;
   bool _dailyVibeLoading = false;
+
+  // /home/daily payload. The DailyReadCard renders this when
+  // available; the legacy _buildDailyVibeCard stays as the fallback
+  // for users whose chart hasn't yet been computed on the server (or
+  // whose device is offline — the HomeDaily cache carries today's
+  // read across app restarts).
+  HomeDaily? _homeDaily;
+  bool _homeDailyLoading = false;
 
   // Rotates daily by day-of-year. Same fact for the full 24h so users
   // who reopen the app don't see it shuffle on every launch.
@@ -114,7 +125,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // first (instant if cached today) before calling the server.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadDailyVibe();
+      _loadHomeDaily();
     });
+  }
+
+  Future<void> _loadHomeDaily() async {
+    final profile = ref.read(userProfileProvider);
+    if (profile == null || _homeDailyLoading) return;
+    setState(() => _homeDailyLoading = true);
+    try {
+      final data = await HomeDailyService.fetchToday(
+        profile: profile,
+        language: StorageService.languagePreference,
+      );
+      if (!mounted) return;
+      if (data != null) setState(() => _homeDaily = data);
+    } catch (_) {
+      // Silent — DailyReadCard just doesn't render; the legacy
+      // _buildDailyVibeCard stays visible as the fallback.
+    } finally {
+      if (mounted) setState(() => _homeDailyLoading = false);
+    }
   }
 
   Future<void> _loadDailyVibe() async {
@@ -370,12 +401,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                     const SizedBox(height: 18),
 
-                    // Daily Vibe card — 3 short snippets from today's
-                    // horoscope, tappable to open the full horoscope
-                    // screen. Cool gold-glow border, drifting stars,
-                    // rotating zodiac glyph in the corner. Replaces the
-                    // old Did-You-Know card.
-                    _buildDailyVibeCard(context),
+                    // /home/daily — headline + 3 lines + checkable
+                    // + Mulank, from the server's dynamic-content
+                    // pipeline. Keyed per-user per-IST-day so the
+                    // same open shows the same read. Falls through
+                    // to the legacy Daily Vibe card when the new
+                    // endpoint hasn't returned yet (first launch) or
+                    // when the user's natal data isn't cached.
+                    if (_homeDaily != null) ...[
+                      DailyReadCard(
+                        data: _homeDaily!,
+                        onTap: () => Navigator.of(context).push(
+                          _buildPageRoute(const HoroscopeScreen()),
+                        ),
+                      ),
+                      const YesterdayWeSaidCard(),
+                    ] else
+                      _buildDailyVibeCard(context),
 
                     // Today's Mulank (Ank Jyotish) card — deterministic
                     // daily verdict + reading, with a paywall CTA for free
