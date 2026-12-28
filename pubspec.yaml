@@ -59,7 +59,11 @@ dependencies:
   flutter_local_notifications: ^22.3.2
   # zonedSchedule needs a real IANA zone, not UTC, or "08:00" lands at the
   # wrong local hour for every user outside UTC — i.e. all of them.
-  timezone: ^0.11.2
+  # 0.11.x requires Dart SDK 3.10+, which only ships with Flutter
+  # 3.50+. CI is pinned to Flutter 3.35.5 (Dart 3.9.2) so we stay on
+  # AGP 8, so hold timezone at 0.10.x which the API surface this
+  # project uses (TZDateTime.from, getLocation) hasn't changed on.
+  timezone: ^0.10.1
   # Reads the device's current IANA zone to feed the above.
   flutter_timezone: ^5.1.1
   # Note: zodiac glyphs used to come from font_awesome_flutter, but its
