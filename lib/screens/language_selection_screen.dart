@@ -21,13 +21,22 @@ class LanguageSelectionScreen extends ConsumerStatefulWidget {
 
 class _LanguageSelectionScreenState
     extends ConsumerState<LanguageSelectionScreen> {
-  // Default highlighted choice = hinglish (India-first, matches prior
-  // server behaviour). The user still taps Continue to confirm.
+  // Last-tapped choice, kept only so the highlight state matches the
+  // tap while the commit-and-navigate call is still in flight. The
+  // commit itself happens immediately on tap — there is no Continue
+  // button to find — so the screen never ends up in a "selected but
+  // stuck" state.
   String _selected = 'hinglish';
+  bool _navigating = false;
 
-  Future<void> _continue() async {
-    await StorageService.setLanguagePreference(_selected);
-    ref.read(languageProvider.notifier).state = _selected;
+  Future<void> _choose(String lang) async {
+    if (_navigating) return;
+    setState(() {
+      _selected = lang;
+      _navigating = true;
+    });
+    await StorageService.setLanguagePreference(lang);
+    ref.read(languageProvider.notifier).state = lang;
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       PageRouteBuilder(
@@ -110,7 +119,7 @@ class _LanguageSelectionScreenState
                 // ─── Choice cards ────────────────────────────────
                 _LanguageCard(
                   selected: _selected == 'english',
-                  onTap: () => setState(() => _selected = 'english'),
+                  onTap: () => _choose('english'),
                   icon: Icons.public_rounded,
                   title: 'Pure English',
                   subtitle: 'Clear, universal English throughout.',
@@ -127,7 +136,7 @@ class _LanguageSelectionScreenState
 
                 _LanguageCard(
                   selected: _selected == 'hinglish',
-                  onTap: () => setState(() => _selected = 'hinglish'),
+                  onTap: () => _choose('hinglish'),
                   icon: Icons.chat_bubble_rounded,
                   title: 'Hinglish',
                   subtitle: 'Hindi + English mix, apnapan ke saath.',
@@ -148,7 +157,7 @@ class _LanguageSelectionScreenState
                 // conjuncts (रि, न्न) actually look in the app.
                 _LanguageCard(
                   selected: _selected == 'hindi',
-                  onTap: () => setState(() => _selected = 'hindi'),
+                  onTap: () => _choose('hindi'),
                   icon: Icons.translate_rounded,
                   title: 'हिंदी',
                   subtitle: 'शुद्ध हिंदी, देवनागरी में।',
@@ -189,27 +198,25 @@ class _LanguageSelectionScreenState
 
                 const SizedBox(height: 14),
 
-                // ─── Continue ────────────────────────────────────
+                // Tap-to-commit: the cards themselves advance the
+                // user, so the former Continue button is gone. A
+                // slim loading pill takes its place during the brief
+                // nav transition, so the screen never looks stuck.
                 SizedBox(
-                  width: double.infinity,
                   height: 56,
-                  child: ElevatedButton(
-                    onPressed: _continue,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.purpleAccent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: const Text(
-                      'Continue',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
+                  child: Center(
+                    child: _navigating
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppColors.purpleAccent,
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
                   ),
                 )
                     .animate()
