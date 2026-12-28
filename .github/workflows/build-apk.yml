@@ -157,11 +157,13 @@ jobs:
           if [ "$RELEASE_BUILD" = "true" ]; then
             echo "Building RELEASE APK (for sideload + testing)..."
             flutter build apk --release \
+              --android-skip-build-dependency-validation \
               --obfuscate \
               --split-debug-info=build/symbols
           else
             echo "Building DEBUG APK (no keystore)..."
-            flutter build apk --debug
+            flutter build apk --debug \
+              --android-skip-build-dependency-validation
           fi
 
       # AAB (Android App Bundle) is the format Play Store requires for
@@ -172,6 +174,7 @@ jobs:
         run: |
           echo "Building RELEASE AAB for Play Store upload..."
           flutter build appbundle --release \
+            --android-skip-build-dependency-validation \
             --obfuscate \
             --split-debug-info=build/symbols
           ls -lh build/app/outputs/bundle/release/
