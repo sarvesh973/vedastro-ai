@@ -39,6 +39,12 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          # Pinned to 3.47.9 — the last stable before 3.50 raised its
+          # Android Gradle Plugin floor to 9.1.1 (which in turn needs
+          # Gradle 9.3+ and a Kotlin DSL migration). The current pins
+          # of AGP 8.11.1 + Gradle 8.14 build cleanly on this one,
+          # matching what main shipped on 2026-10-27 (run #381).
+          flutter-version: '3.47.9'
           channel: 'stable'
           cache: true
 

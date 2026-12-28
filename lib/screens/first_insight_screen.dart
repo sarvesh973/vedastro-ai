@@ -128,20 +128,17 @@ class _FirstInsightScreenState extends ConsumerState<FirstInsightScreen> {
     final profile = ref.watch(userProfileProvider);
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Stack(
-        children: [
-          const Positioned.fill(child: StarfieldBackground()),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 24, 22, 24),
-              child: _loading
-                  ? _buildLoading(profile)
-                  : _error != null
-                      ? _buildError()
-                      : _buildReveal(profile),
-            ),
+      body: StarfieldBackground(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 24, 22, 24),
+            child: _loading
+                ? _buildLoading(profile)
+                : _error != null
+                    ? _buildError()
+                    : _buildReveal(profile),
           ),
-        ],
+        ),
       ),
     );
   }
