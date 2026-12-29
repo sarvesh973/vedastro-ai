@@ -3,6 +3,8 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/app_theme.dart';
 import '../services/auth_service.dart';
+import '../services/firestore_service.dart';
+import '../services/family_sync_service.dart';
 import '../services/storage_service.dart';
 import '../providers/providers.dart';
 import '../widgets/starfield_background.dart';
@@ -139,6 +141,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // mark them premium so they bypass all paywalls + caps. No payment needed.
     if (AuthService.isAdmin && !StorageService.isPremium) {
       await StorageService.upgradeToPremium();
+    }
+
+    // Fresh install + "Sign in with Google" for a returning user:
+    // local SharedPreferences is empty but their profile + family
+    // are in Firestore under the same UID. Pull them BEFORE the
+    // routing decision so hasProfile sees the restored data and
+    // the user lands on Home instead of being asked to enter birth
+    // details again. Fire-and-forget would race the route builder
+    // — await both pulls.
+    try {
+      final cloudProfile = await FirestoreService.loadCloudProfile();
+      if (cloudProfile != null && !StorageService.hasProfile) {
+        await StorageService.saveProfile(cloudProfile);
+      }
+      await FamilySyncService.maybePullOnFirstRun();
+    } catch (_) {
+      // Non-fatal — if the pull fails we fall through to
+      // UserDetailsScreen which lets the user re-enter their info.
     }
 
     // Push the latest StorageService state into Riverpod so home_screen / etc.
