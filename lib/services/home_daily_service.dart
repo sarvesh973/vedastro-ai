@@ -98,7 +98,17 @@ class HomeDailyService {
               headers: headers,
               body: jsonEncode({
                 'birthDate': profile.dobFormatted,
-                'birthTime': profile.timeOfBirth ?? '',
+                // /chart rejects empty birthTime with 400, which breaks
+                // the whole /home/daily chain. For a user who told us
+                // "don't know", fall back to 12:00 noon so Moon's
+                // nakshatra/rashi still compute (Moon is slow enough
+                // that an approximate time is fine for a daily
+                // read). The ascendant won't be accurate, so we flag
+                // the request as timeApprox for the server's benefit.
+                'birthTime': (profile.timeOfBirth?.trim().isEmpty ?? true)
+                    ? '12:00'
+                    : profile.timeOfBirth!.trim(),
+                'timeApprox': (profile.timeOfBirth?.trim().isEmpty ?? true),
                 ...AiService.coordsOf(profile),
               }))
           .timeout(const Duration(seconds: 60));

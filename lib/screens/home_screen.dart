@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -282,6 +284,55 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
 // ─── Pieces ────────────────────────────────────────────────────
 
+/// A small concentric-ring mandala drawn with CustomPaint, used as a
+/// visual anchor on Home's empty states so the view never reads as
+/// broken. Pure vector — no network assets, no asset bundling.
+class _Mandala extends StatelessWidget {
+  const _Mandala({this.size = 120});
+  final double size;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(painter: _MandalaPainter()),
+      );
+}
+
+class _MandalaPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = size.width / 2;
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = AppColors.gold;
+    final soft = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = AppColors.divider;
+    canvas.drawCircle(c, r, line);
+    canvas.drawCircle(c, r * 0.72, soft);
+    canvas.drawCircle(c, r * 0.44, line);
+    canvas.drawCircle(c, r * 0.22, soft);
+    // 8-point star spokes.
+    for (var i = 0; i < 8; i++) {
+      final a = (i * 3.1415926 * 2) / 8;
+      final o1 = Offset(c.dx + r * 0.22 * dx(a), c.dy + r * 0.22 * dy(a));
+      final o2 = Offset(c.dx + r * dx(a), c.dy + r * dy(a));
+      canvas.drawLine(o1, o2, soft);
+    }
+    // Center gold dot.
+    canvas.drawCircle(c, 3, Paint()..color = AppColors.gold);
+  }
+
+  double dx(double a) => math.cos(a);
+  double dy(double a) => math.sin(a);
+
+  @override
+  bool shouldRepaint(covariant CustomPainter _) => false;
+}
+
 /// Empty state while the first /home/daily call is in flight — the
 /// Render backend cold-starts in ~30-60s after an idle window, so a
 /// fresh launch can take a real beat before the three lines appear.
@@ -293,6 +344,8 @@ class _ReadingLoading extends StatelessWidget {
         alignment: Alignment.center,
         child: Column(
           children: const [
+            _Mandala(size: 120),
+            SizedBox(height: 18),
             SizedBox(
               width: 22,
               height: 22,
@@ -324,8 +377,9 @@ class _ReadingError extends StatelessWidget {
           border: Border.all(color: AppColors.divider, width: 1),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const _Mandala(size: 100),
+            const SizedBox(height: 14),
             const Text(
               "Couldn't read your chart",
               style: TextStyle(
@@ -337,6 +391,7 @@ class _ReadingError extends StatelessWidget {
             const SizedBox(height: 4),
             const Text(
               'The server may be waking up. Try again in a moment.',
+              textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 12),
