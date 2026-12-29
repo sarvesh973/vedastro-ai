@@ -13,7 +13,6 @@ import '../providers/providers.dart';
 import '../services/ai_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/m_page_route.dart';
-import '../widgets/starfield_background.dart';
 import '../widgets/mahadasha_progress_ring.dart';
 import 'home_screen.dart';
 
@@ -127,8 +126,8 @@ class _FirstInsightScreenState extends ConsumerState<FirstInsightScreen> {
   Widget build(BuildContext context) {
     final profile = ref.watch(userProfileProvider);
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: StarfieldBackground(
+      body: MokshaBackground(
+        highlightTop: 150,
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(22, 24, 22, 24),
@@ -182,10 +181,10 @@ class _FirstInsightScreenState extends ConsumerState<FirstInsightScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        Text(
+        const Text(
           'You can continue to the app — we\'ll try again from the Kundli tab.',
           style: TextStyle(
-              color: AppColors.textSecondary.withOpacity(0.9), fontSize: 14, height: 1.4),
+              color: AppColors.textSecondary, fontSize: 14, height: 1.4),
         ),
         const Spacer(),
         _ContinueButton(onPressed: _continue, label: 'Continue to Moksha'),
@@ -210,24 +209,26 @@ class _FirstInsightScreenState extends ConsumerState<FirstInsightScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'A first look',
+        const Text(
+          'Your first reading',
+          textAlign: TextAlign.center,
           style: TextStyle(
-            color: AppColors.textSecondary.withOpacity(0.8),
-            fontSize: 11.5,
-            letterSpacing: 2.5,
-            fontWeight: FontWeight.w600,
+            color: AppColors.gold,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
           ),
         ).animate().fadeIn(duration: 500.ms),
         const SizedBox(height: 8),
         Text(
-          profile != null ? 'Here\'s the start of your chart, ${profile.name}.' : 'Here\'s the start of your chart.',
-          style: const TextStyle(
+          profile != null
+              ? 'Here is the start of your chart, ${profile.name}.'
+              : 'Here is the start of your chart.',
+          style: AppTypography.serif(const TextStyle(
             color: AppColors.textPrimary,
-            fontSize: 24,
-            height: 1.25,
-            fontWeight: FontWeight.w600,
-          ),
+            fontSize: 30,
+            height: 1.14,
+            letterSpacing: -0.4,
+          )),
         ).animate().fadeIn(delay: 150.ms, duration: 500.ms),
         const SizedBox(height: 28),
         Expanded(
@@ -276,18 +277,18 @@ class _FirstInsightScreenState extends ConsumerState<FirstInsightScreen> {
               Center(
                 child: Text(
                   'A lot more waits inside.',
-                  style: TextStyle(
-                    color: AppColors.textMuted.withOpacity(0.95),
+                  style: AppTypography.serif(const TextStyle(
+                    color: AppColors.goldLight,
                     fontStyle: FontStyle.italic,
-                    fontSize: 13.5,
-                  ),
+                    fontSize: 16,
+                  )),
                 ).animate().fadeIn(delay: 1100.ms, duration: 600.ms),
               ),
               const SizedBox(height: 24),
             ],
           ),
         ),
-        _ContinueButton(onPressed: _continue, label: 'Continue to Moksha')
+        _ContinueButton(onPressed: _continue, label: 'See my full kundli')
             .animate()
             .fadeIn(delay: 1300.ms, duration: 500.ms),
       ],
@@ -312,9 +313,9 @@ class _Tile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: AppColors.surface.withOpacity(0.85),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.goldLight.withOpacity(0.18)),
+        border: Border.all(color: AppColors.divider),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -346,8 +347,8 @@ class _Tile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   sub,
-                  style: TextStyle(
-                    color: AppColors.textSecondary.withOpacity(0.9),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
                     fontSize: 12,
                     height: 1.3,
                   ),
@@ -384,7 +385,7 @@ class _ContinueButton extends StatelessWidget {
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.gold,
-          foregroundColor: AppColors.background,
+          foregroundColor: AppColors.onGold,
           elevation: 0,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14)),
@@ -392,9 +393,8 @@ class _ContinueButton extends StatelessWidget {
         child: Text(
           label,
           style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.3,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
