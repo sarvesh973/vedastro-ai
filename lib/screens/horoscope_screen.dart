@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
 import '../providers/providers.dart';
 import '../services/ai_service.dart';
+import '../utils/artifact_images.dart';
 import '../widgets/moksha_bottom_nav.dart';
 import 'home_screen.dart';
 import 'kundli_screen.dart';
@@ -157,6 +158,9 @@ class _HoroscopeScreenState extends ConsumerState<HoroscopeScreen>
                                     ],
                                   ),
                                 ).animate().fadeIn(duration: 500.ms, delay: 200.ms),
+                                _nakshatraCard()
+                                    .animate()
+                                    .fadeIn(duration: 500.ms, delay: 300.ms),
                                 const SizedBox(height: 24),
                               ],
                             ),
@@ -272,10 +276,10 @@ class _HoroscopeScreenState extends ConsumerState<HoroscopeScreen>
   Widget _hero() {
     return Center(
       child: Container(
-        width: 170,
-        height: 100,
+        width: 200,
+        height: 120,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(50),
+          borderRadius: BorderRadius.circular(60),
           gradient: const RadialGradient(
             colors: [
               Color(0x66F0D3A4),
@@ -285,8 +289,64 @@ class _HoroscopeScreenState extends ConsumerState<HoroscopeScreen>
           ),
         ),
         alignment: Alignment.center,
-        child: const Icon(Icons.nightlight_round,
-            size: 68, color: AppColors.goldLight),
+        child: const SafeArtifactImage(
+          ArtifactImages.moonWaxing84,
+          width: 92,
+          height: 92,
+          semanticLabel: 'Waxing moon',
+        ),
+      ),
+    );
+  }
+
+  Widget _nakshatraCard() {
+    return Container(
+      margin: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.divider, width: 1),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: const SafeArtifactImage(
+              ArtifactImages.nakshatraRohiniChariot,
+              width: 72,
+              height: 72,
+              fit: BoxFit.cover,
+              semanticLabel: 'Nakshatra symbol',
+            ),
+          ),
+          const SizedBox(width: 14),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Tonight’s nakshatra',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.gold,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Carry what matters, leave the rest',
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

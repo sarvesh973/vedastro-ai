@@ -5,6 +5,7 @@ import '../models/mulank_profile.dart';
 import '../services/mulank_service.dart';
 import '../services/analytics_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/artifact_images.dart';
 import 'paywall_screen.dart';
 
 /// Full Mulank (Ank Jyotish) screen — opened from the home card.
@@ -496,9 +497,10 @@ class _MulankScreenState extends State<MulankScreen> {
   }
 
   Widget _bigBadge(int n) {
+    final grahaAsset = ArtifactImages.grahaForMulank(n);
     return Container(
-      width: 56,
-      height: 56,
+      width: 64,
+      height: 64,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
@@ -512,14 +514,21 @@ class _MulankScreenState extends State<MulankScreen> {
         border: Border.all(color: AppColors.goldLight.withOpacity(0.5)),
       ),
       alignment: Alignment.center,
-      child: Text(
-        '$n',
-        style: const TextStyle(
-          color: AppColors.goldLight,
-          fontSize: 26,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+      child: grahaAsset != null
+          ? SafeArtifactImage(
+              grahaAsset,
+              width: 52,
+              height: 52,
+              semanticLabel: 'Graha for Mulank $n',
+            )
+          : Text(
+              '$n',
+              style: const TextStyle(
+                color: AppColors.goldLight,
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
     );
   }
 

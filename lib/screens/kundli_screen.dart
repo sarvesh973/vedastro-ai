@@ -14,6 +14,7 @@ import '../widgets/mahadasha_progress_ring.dart';
 import '../widgets/moksha_bottom_nav.dart';
 import '../models/user_profile.dart';
 import '../services/ai_service.dart';
+import '../utils/artifact_images.dart';
 import 'user_details_screen.dart';
 import '../theme/m_page_route.dart';
 import 'home_screen.dart';
@@ -1053,13 +1054,7 @@ class _KundliScreenState extends ConsumerState<KundliScreen>
                         ),
                       ),
                       alignment: Alignment.center,
-                      child: Text(
-                        KundliChart.planetAbbr[_selectedGraha] ?? '',
-                        style: AppTypography.serif(const TextStyle(
-                          fontSize: 32,
-                          color: AppColors.goldLight,
-                        )),
-                      ),
+                      child: _grahaArtOrGlyph(_selectedGraha),
                     ),
                   ),
           ),
@@ -1111,6 +1106,26 @@ class _KundliScreenState extends ConsumerState<KundliScreen>
           ),
         ],
       ),
+    );
+  }
+
+  Widget _grahaArtOrGlyph(String graha) {
+    final idx = _grahaNames.indexOf(graha);
+    final asset = ArtifactImages.grahaForIndex(idx);
+    if (asset != null) {
+      return SafeArtifactImage(
+        asset,
+        width: 70,
+        height: 70,
+        semanticLabel: graha,
+      );
+    }
+    return Text(
+      KundliChart.planetAbbr[graha] ?? '',
+      style: AppTypography.serif(const TextStyle(
+        fontSize: 32,
+        color: AppColors.goldLight,
+      )),
     );
   }
 

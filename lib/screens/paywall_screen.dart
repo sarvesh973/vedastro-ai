@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../theme/app_theme.dart';
+import '../utils/artifact_images.dart';
 import '../models/subscription_plan.dart';
 import '../providers/providers.dart';
 import '../services/analytics_service.dart';
@@ -828,8 +829,12 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     width: 1.5,
                   ),
                 ),
-                child: const Icon(Icons.workspace_premium,
-                    color: AppColors.goldLight, size: 48),
+                child: const SafeArtifactImage(
+                  ArtifactImages.premiumRedLotus,
+                  width: 72,
+                  height: 72,
+                  semanticLabel: 'Red lotus',
+                ),
               ).animate().fadeIn(duration: 400.ms).scale(
                   begin: const Offset(0.85, 0.85),
                   end: const Offset(1, 1),

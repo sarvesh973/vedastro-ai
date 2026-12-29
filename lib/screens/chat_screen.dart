@@ -9,6 +9,7 @@ import '../services/ai_service.dart';
 import '../services/storage_service.dart';
 import '../services/firestore_service.dart';
 import '../services/notification_service.dart';
+import '../utils/artifact_images.dart';
 import '../utils/text_safety.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/chapter_detail_card.dart';
@@ -817,10 +818,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.auto_awesome,
-            size: 48,
-            color: AppColors.purpleAccent.withOpacity(0.3),
+          const SafeArtifactImage(
+            ArtifactImages.chatPalmLeafDiya,
+            width: 160,
+            height: 160,
+            semanticLabel: 'Palm-leaf manuscript beside a lit diya',
           ),
           const SizedBox(height: 16),
           Text(

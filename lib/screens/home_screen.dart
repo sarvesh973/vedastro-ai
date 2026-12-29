@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../providers/providers.dart';
 import '../services/home_daily_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/artifact_images.dart';
 import '../widgets/moksha_bottom_nav.dart';
 import 'first_insight_screen.dart';
 import 'kundli_screen.dart';
@@ -108,8 +109,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Scaffold(
       body: MokshaBackground(
         highlightTop: 170,
-        child: SafeArea(
-          child: Column(
+        child: Stack(
+          children: [
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                child: SafeArtifactImage(
+                  ArtifactImages.homeBackground,
+                  height: 340,
+                  fit: BoxFit.cover,
+                  opacity: 0.42,
+                  semanticLabel: '',
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Column(
             children: [
               Expanded(
                 child: RefreshIndicator(
@@ -202,6 +219,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ],
           ),
+        ),
+          ],
         ),
       ),
     );

@@ -13,6 +13,7 @@ import '../providers/providers.dart';
 import '../services/ai_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/m_page_route.dart';
+import '../utils/artifact_images.dart';
 import '../widgets/mahadasha_progress_ring.dart';
 import 'home_screen.dart';
 
@@ -230,7 +231,9 @@ class _FirstInsightScreenState extends ConsumerState<FirstInsightScreen> {
             letterSpacing: -0.4,
           )),
         ).animate().fadeIn(delay: 150.ms, duration: 500.ms),
-        const SizedBox(height: 28),
+        const SizedBox(height: 18),
+        const _GrahaCluster().animate().fadeIn(delay: 250.ms, duration: 600.ms),
+        const SizedBox(height: 16),
         Expanded(
           child: ListView(
             padding: EdgeInsets.zero,
@@ -397,6 +400,74 @@ class _ContinueButton extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// RealFirstInsight hero — five grahas (Saturn, Mars, Sun, Mercury, Ketu)
+/// arranged in a compact cluster above the chart tiles.
+class _GrahaCluster extends StatelessWidget {
+  const _GrahaCluster();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 136,
+      child: Stack(
+        alignment: Alignment.center,
+        children: const [
+          Positioned(
+            left: 0,
+            top: 40,
+            child: SafeArtifactImage(
+              ArtifactImages.grahaSaturn,
+              width: 68,
+              height: 68,
+              semanticLabel: 'Saturn',
+            ),
+          ),
+          Positioned(
+            left: 54,
+            top: 4,
+            child: SafeArtifactImage(
+              ArtifactImages.grahaMars,
+              width: 50,
+              height: 50,
+              semanticLabel: 'Mars',
+            ),
+          ),
+          Positioned(
+            left: 72,
+            top: 24,
+            child: SafeArtifactImage(
+              ArtifactImages.grahaSun,
+              width: 94,
+              height: 94,
+              semanticLabel: 'Sun',
+            ),
+          ),
+          Positioned(
+            right: 50,
+            top: 12,
+            child: SafeArtifactImage(
+              ArtifactImages.grahaMercury,
+              width: 38,
+              height: 38,
+              semanticLabel: 'Mercury',
+            ),
+          ),
+          Positioned(
+            right: 8,
+            top: 54,
+            child: SafeArtifactImage(
+              ArtifactImages.grahaKetu,
+              width: 58,
+              height: 58,
+              semanticLabel: 'Ketu',
+            ),
+          ),
+        ],
       ),
     );
   }

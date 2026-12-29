@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../utils/artifact_images.dart';
 import 'chat_screen.dart';
 
 /// Ashtakoota / Guna Milan match score. Reflects RealGunaMilan:
@@ -49,7 +50,7 @@ class GunaMilanScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       Container(
-                        height: 140,
+                        height: 160,
                         margin: const EdgeInsets.only(top: 14),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(16),
@@ -58,7 +59,13 @@ class GunaMilanScreen extends StatelessWidget {
                           ),
                         ),
                         alignment: Alignment.center,
-                        child: const Icon(Icons.favorite, color: AppColors.red, size: 64),
+                        child: const SafeArtifactImage(
+                          ArtifactImages.matchSwansLotus,
+                          height: 150,
+                          fit: BoxFit.contain,
+                          semanticLabel:
+                              'Two white swans facing each other over a red lotus',
+                        ),
                       ),
                       const SizedBox(height: 16),
                       Row(

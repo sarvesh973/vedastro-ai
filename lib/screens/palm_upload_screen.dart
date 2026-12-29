@@ -10,6 +10,7 @@ import '../services/ai_service.dart';
 import '../services/storage_service.dart';
 import '../services/analytics_service.dart';
 import '../services/palm_quality.dart';
+import '../utils/artifact_images.dart';
 import 'dart:ui';
 import '../widgets/moksha_bottom_nav.dart';
 import 'palm_result_screen.dart';
@@ -1139,6 +1140,16 @@ class _PalmViewfinder extends StatelessWidget {
             Opacity(
               opacity: 0.95,
               child: Image.file(File(imagePath!), fit: BoxFit.contain),
+            )
+          else
+            const Center(
+              child: SafeArtifactImage(
+                ArtifactImages.palmRightHand,
+                height: 340,
+                fit: BoxFit.contain,
+                opacity: 0.35,
+                semanticLabel: 'Example right palm',
+              ),
             ),
           CustomPaint(painter: _CornerBracketsPainter()),
         ],

@@ -85,6 +85,10 @@ flutter:
     # Festive promo creatives. Both 1600x2000 WebP so the A/B compares
     # the creative and not the image quality.
     - assets/images/promo/
+    # Hand-painted illustrations from the Moksha design artifact: grahas,
+    # nakshatra motifs, lotus, palm, diya, Konark wheel. See
+    # lib/utils/artifact_images.dart for the typed registry.
+    - assets/images/artifact/
 
   # No custom fonts needed — zodiac wheel uses FontAwesome icons (via
   # font_awesome_flutter package), which live in the Unicode Private
