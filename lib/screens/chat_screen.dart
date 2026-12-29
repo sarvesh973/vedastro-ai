@@ -374,61 +374,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.maroon,
+        elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+          icon: const Icon(Icons.chevron_left, size: 24, color: AppColors.goldLight),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
+        title: Column(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppColors.purpleAccent, AppColors.purpleSoft],
-                ),
-                border: Border.all(
-                  color: AppColors.goldLight.withOpacity(0.4),
-                  width: 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.purpleAccent.withOpacity(0.5),
-                    blurRadius: 12,
-                    spreadRadius: 1,
-                  ),
-                ],
+            const Text(
+              'Ask Moksha',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
               ),
-              child: const Icon(Icons.auto_awesome, size: 19, color: AppColors.goldLight),
             ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Moksha',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                Text(
-                  isTyping ? 'typing...' : 'Vedic Astrologer',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isTyping ? AppColors.purpleLight : AppColors.textMuted,
-                  ),
-                ),
-              ],
+            Text(
+              isTyping ? 'typing…' : 'Read against the classical texts',
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
             ),
           ],
         ),
+        centerTitle: true,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(height: 1, color: AppColors.divider),
@@ -881,12 +852,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           Expanded(
             child: Container(
               decoration: BoxDecoration(
-                color: AppColors.surfaceLight,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: AppColors.purpleAccent.withOpacity(0.22),
-                  width: 0.8,
-                ),
+                color: AppColors.maroon,
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: AppColors.divider, width: 1),
               ),
               child: TextField(
                 controller: _messageController,
@@ -895,38 +863,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 minLines: 1,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
-                  hintText: 'Ask about career, love, health...',
-                  hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 14),
+                  hintText: 'Ask your chart',
+                  hintStyle: TextStyle(color: AppColors.textSecondary, fontSize: 15),
                   border: InputBorder.none,
                   contentPadding:
-                      EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                 ),
                 onSubmitted: (_) => _sendMessage(),
               ),
             ),
           ),
           const SizedBox(width: 10),
+          // RealAskMoksha: flat gold circle with an arrow-up glyph —
+          // no gradient, no glow. Reads as the send affordance and
+          // matches the gold CTAs elsewhere.
           GestureDetector(
             onTap: _sendMessage,
             child: Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.purpleAccent, AppColors.purpleSoft],
-                ),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.purpleAccent.withOpacity(0.3),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+              width: 44,
+              height: 44,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.gold,
               ),
               child: const Icon(
-                Icons.send_rounded,
-                color: Colors.white,
+                Icons.arrow_upward_rounded,
+                color: AppColors.onGold,
                 size: 20,
               ),
             ),
