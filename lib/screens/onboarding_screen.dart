@@ -3,7 +3,6 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../theme/app_theme.dart';
 import '../services/storage_service.dart';
 import 'login_screen.dart';
-import 'user_details_screen.dart';
 
 /// Moksha v2 Welcome. Single page, serif wordmark + three editorial
 /// feature lines + a gold "Begin your chart" CTA. Matches the
@@ -156,24 +155,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // Mark onboarding complete AND persist the language choice so the
     // later LanguageSelectionScreen gate doesn't re-ask when English
     // was already picked here. A user who wants to switch later can
-    // do so in Settings.
+    // do so in Settings. Then route to LoginScreen — the splash's
+    // resolver handles everything after login (UserDetailsScreen,
+    // LanguageSelection, Home).
     await StorageService.setOnboardingComplete();
     await StorageService.setLanguagePreference(_lang);
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => const UserDetailsScreen(fromOnboarding: true),
-      ),
-    );
-  }
-
-  Future<void> _signIn() async {
-    await StorageService.setOnboardingComplete();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
     );
   }
+
+  Future<void> _signIn() => _begin();
 }
 
 class _LanguageToggle extends StatelessWidget {
