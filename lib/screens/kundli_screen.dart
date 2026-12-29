@@ -1,3 +1,4 @@
+// ignore_for_file: unused_element
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,10 +11,15 @@ import '../config/api_config.dart';
 import '../providers/providers.dart';
 import '../widgets/kundli_chart.dart';
 import '../widgets/mahadasha_progress_ring.dart';
+import '../widgets/moksha_bottom_nav.dart';
 import '../models/user_profile.dart';
 import '../services/ai_service.dart';
 import 'user_details_screen.dart';
 import '../theme/m_page_route.dart';
+import 'home_screen.dart';
+import 'horoscope_screen.dart';
+import 'palm_upload_screen.dart';
+import 'match_screen.dart';
 
 /// Build Firebase-authed headers for the kundli/chart API.
 /// Server's `/chart` endpoint now requires a Bearer token (security backport)
@@ -45,6 +51,12 @@ class _KundliScreenState extends ConsumerState<KundliScreen>
   Map<String, dynamic>? _chartData;
   bool _isLoading = true;
   String? _error;
+
+  // v2 layout state: which chart tab is on, and which graha is
+  // selected in the picker row under the chart.
+  // 0 = Rashi (D1), 1 = Marriage (D9), 2 = Career (D10).
+  int _tabIndex = 0;
+  String _selectedGraha = 'Jupiter';
 
   // Personalized insights — main D1 reading split into 5 sections.
   Map<String, String> _insights = {};
@@ -633,59 +645,495 @@ class _KundliScreenState extends ConsumerState<KundliScreen>
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(userProfileProvider);
-
-    if (profile == null) {
-      return _buildNoProfileScreen(context);
-    }
+    if (profile == null) return _buildNoProfileScreen(context);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text('Kundli Chart'),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(50),
+      body: MokshaBackground(
+        highlightTop: 230,
+        child: SafeArea(
           child: Column(
             children: [
-              Container(height: 1, color: AppColors.divider),
-              TabBar(
-                controller: _tabController,
-                indicatorColor: AppColors.purpleAccent,
-                indicatorWeight: 3,
-                labelColor: AppColors.purpleLight,
-                unselectedLabelColor: AppColors.textMuted,
-                labelStyle: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-                tabs: const [
-                  Tab(text: 'D1 Rashi'),
-                  Tab(text: 'D9 Navamsha'),
-                  Tab(text: 'D10 Career'),
-                ],
+              Expanded(
+                child: _isLoading
+                    ? _buildLoadingState()
+                    : _error != null
+                        ? _buildErrorState()
+                        : _buildKundliBody(profile),
+              ),
+              MokshaBottomNav(
+                current: MokshaTab.kundli,
+                onSelect: _onKundliNav,
               ),
             ],
           ),
         ),
       ),
-      body: _isLoading
-          ? _buildLoadingState()
-          : _error != null
-              ? _buildErrorState()
-              : TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _buildChartTab(profile, 'D1', 'Rashi\nKundli'),
-                    _buildChartTab(profile, 'D9', 'Navamsha\nD9'),
-                    _buildChartTab(profile, 'D10', 'Dasamsa\nD10'),
-                  ],
-                ),
     );
   }
+
+  // ─── v2 layout helpers ────────────────────────────────────────
+
+  void _onKundliNav(MokshaTab tab) {
+    if (tab == MokshaTab.kundli) return;
+    final nav = Navigator.of(context);
+    Widget? next;
+    switch (tab) {
+      case MokshaTab.kundli:
+        return;
+      case MokshaTab.home:
+        if (nav.canPop()) {
+          nav.pop();
+          return;
+        }
+        next = const HomeScreen();
+        break;
+      case MokshaTab.today:
+        next = const HoroscopeScreen();
+        break;
+      case MokshaTab.palm:
+        next = const PalmUploadScreen();
+        break;
+      case MokshaTab.match:
+        next = const MatchScreen();
+        break;
+    }
+    nav.pushReplacement(MaterialPageRoute(builder: (_) => next!));
+  }
+
+  Widget _buildKundliBody(UserProfile profile) {
+    final ascSign =
+        (_chartData?['ascendant'] as Map<String, dynamic>?)?['sign']
+                ?.toString() ??
+            'Aries';
+    final ascIndex = KundliChart.signToIndex(ascSign);
+
+    Map<int, List<ChartPlanet>> planets;
+    int asc = ascIndex;
+    switch (_tabIndex) {
+      case 1:
+        asc = _getDivisionalAscendant('d9Navamsha');
+        planets = _buildDivisionalPlanets('d9Navamsha');
+        break;
+      case 2:
+        asc = _getDivisionalAscendant('d10Dasamsa');
+        planets = _buildDivisionalPlanets('d10Dasamsa');
+        break;
+      default:
+        planets = _buildD1Planets();
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildKundliHeader(context, profile),
+          const SizedBox(height: 4),
+          _buildChartTabs(),
+          const SizedBox(height: 14),
+          _buildLeadLine(planets),
+          const SizedBox(height: 10),
+          Center(
+            child: SizedBox(
+              width: 300,
+              height: 300,
+              child: CustomPaint(
+                painter: _KundliChartPainter(
+                  ascendantRashiIndex: asc,
+                  housePlanets: planets,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _buildGrahaPicker(),
+          const SizedBox(height: 6),
+          _buildGrahaDetail(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKundliHeader(BuildContext context, UserProfile profile) {
+    // Birth-time formatting mirrors the artifact: "25 March 1996,
+    // 4:17 am, Varanasi". Falls back gracefully when a field is
+    // missing — we only ever skip empty bits, never render "null".
+    final dob = profile.dateOfBirth;
+    const months = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    final dobLabel =
+        '${dob.day} ${months[dob.month - 1]} ${dob.year}';
+    final tob = (profile.timeOfBirth ?? '').trim();
+    final place = profile.placeOfBirth.trim();
+    final sub = [
+      dobLabel,
+      if (tob.isNotEmpty) tob,
+      if (place.isNotEmpty) place,
+    ].join(', ');
+
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          IconButton(
+            iconSize: 22,
+            icon: const Icon(Icons.chevron_left, color: AppColors.goldLight),
+            onPressed: () {
+              final nav = Navigator.of(context);
+              if (nav.canPop()) {
+                nav.pop();
+              } else {
+                nav.pushReplacement(
+                  MaterialPageRoute(builder: (_) => const HomeScreen()),
+                );
+              }
+            },
+          ),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  "${profile.name}'s kundli",
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (sub.isNotEmpty)
+                  Text(
+                    sub,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChartTabs() {
+    const labels = ['Rashi', 'Marriage', 'Career'];
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: AppColors.divider, width: 1),
+        ),
+      ),
+      child: Row(
+        children: List.generate(3, (i) {
+          final active = _tabIndex == i;
+          return Expanded(
+            child: InkWell(
+              onTap: () => setState(() => _tabIndex = i),
+              child: Container(
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: active ? AppColors.gold : Colors.transparent,
+                      width: 2,
+                    ),
+                  ),
+                ),
+                child: Text(
+                  labels[i],
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                    color: active
+                        ? AppColors.goldLight
+                        : AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _buildLeadLine(Map<int, List<ChartPlanet>> planets) {
+    // Short editorial line above the chart, computed from what's
+    // actually in it — e.g. "Your strongest area is the 2nd house /
+    // five grahas sit there". When a divisional chart has no data
+    // yet (happens on older cached /chart responses), we show the
+    // plain tab title so the area doesn't go empty.
+    if (_chartData == null) return const SizedBox.shrink();
+    if (planets.isEmpty) {
+      return Column(
+        children: const [
+          Text(
+            'This chart is still loading.',
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      );
+    }
+    final strongestHouse = planets.entries.fold<MapEntry<int, int>>(
+      const MapEntry(0, 0),
+      (acc, e) => e.value.length > acc.value
+          ? MapEntry(e.key, e.value.length)
+          : acc,
+    );
+    final count = strongestHouse.value;
+    final house = strongestHouse.key;
+    final head = _tabIndex == 1
+        ? 'Your marriage chart'
+        : _tabIndex == 2
+            ? 'Your career chart'
+            : 'Your strongest area is the ${_ordinal(house)} house';
+    final body = _tabIndex == 1
+        ? 'Navamsha, D9 — how love actually lives for you'
+        : _tabIndex == 2
+            ? 'Dasamsa, D10 — how your work takes shape'
+            : '$count of nine grahas sit in your ${_ordinal(house)} house';
+    return Column(
+      children: [
+        Text(
+          head,
+          textAlign: TextAlign.center,
+          style: AppTypography.serif(const TextStyle(
+            fontSize: 22,
+            height: 1.2,
+            letterSpacing: -0.2,
+            color: AppColors.textPrimary,
+          )),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          body,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+        ),
+      ],
+    );
+  }
+
+  static String _ordinal(int n) {
+    if (n % 100 >= 11 && n % 100 <= 13) return '${n}th';
+    switch (n % 10) {
+      case 1: return '${n}st';
+      case 2: return '${n}nd';
+      case 3: return '${n}rd';
+      default: return '${n}th';
+    }
+  }
+
+  static const List<String> _grahaNames = [
+    'Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter',
+    'Venus', 'Saturn', 'Rahu', 'Ketu',
+  ];
+
+  static const Map<String, String> _grahaHindi = {
+    'Sun': 'सूर्य', 'Moon': 'चन्द्र', 'Mars': 'मंगल',
+    'Mercury': 'बुध', 'Jupiter': 'गुरु', 'Venus': 'शुक्र',
+    'Saturn': 'शनि', 'Rahu': 'राहु', 'Ketu': 'केतु',
+  };
+
+  Widget _buildGrahaPicker() {
+    return SizedBox(
+      height: 62,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: _grahaNames.map((name) {
+          final active = name == _selectedGraha;
+          final abbr = KundliChart.planetAbbr[name] ?? name.substring(0, 2);
+          return Expanded(
+            child: InkWell(
+              onTap: () => setState(() => _selectedGraha = name),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.surface,
+                      border: Border.all(
+                        color: active ? AppColors.gold : AppColors.divider,
+                        width: 1,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      abbr,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: active
+                            ? AppColors.goldLight
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Container(
+                    width: 14,
+                    height: 2,
+                    decoration: BoxDecoration(
+                      color: active ? AppColors.red : Colors.transparent,
+                      borderRadius: BorderRadius.circular(1),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildGrahaDetail() {
+    final planets =
+        _chartData?['planets'] as Map<String, dynamic>? ?? const {};
+    final p = planets[_selectedGraha] as Map<String, dynamic>?;
+    final sign = p?['sign']?.toString() ?? '';
+    final houseNum = (p?['house'] as num?)?.toInt() ?? 0;
+    final deg = (p?['degree'] as num?)?.toDouble();
+    final place = [
+      if (sign.isNotEmpty) sign + (deg != null ? ' ${deg.toStringAsFixed(0)}°' : ''),
+      if (houseNum > 0) '${_ordinal(houseNum)} house',
+    ].join(', ');
+
+    final dasha = _chartData?['dasha'] as Map<String, dynamic>?;
+    final currentMaha = dasha?['mahadasha']?.toString();
+    final isCurrentDasha = currentMaha == _selectedGraha;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+      decoration: const BoxDecoration(
+        border: Border(
+          top: BorderSide(color: AppColors.divider, width: 1),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 108,
+            height: 108,
+            child: isCurrentDasha
+                ? MahadashaProgressRing(
+                    planet: _selectedGraha,
+                    startIso: dasha?['mahadashaStartLong']?.toString(),
+                    endIso: dasha?['mahadashaEndLong']?.toString(),
+                    diameter: 108,
+                  )
+                : Center(
+                    child: Container(
+                      width: 88,
+                      height: 88,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const RadialGradient(
+                          colors: [
+                            Color(0x55F0D3A4),
+                            Color(0x11F0D3A4),
+                            Color(0x00F0D3A4),
+                          ],
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        KundliChart.planetAbbr[_selectedGraha] ?? '',
+                        style: AppTypography.serif(const TextStyle(
+                          fontSize: 32,
+                          color: AppColors.goldLight,
+                        )),
+                      ),
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                RichText(
+                  text: TextSpan(
+                    style: AppTypography.serif(const TextStyle(
+                      fontSize: 24,
+                      height: 1.15,
+                      color: AppColors.textPrimary,
+                    )),
+                    children: [
+                      TextSpan(text: '$_selectedGraha '),
+                      TextSpan(
+                        text: _grahaHindi[_selectedGraha] ?? '',
+                        style: AppTypography.hindi(const TextStyle(
+                          fontSize: 20,
+                          color: AppColors.gold,
+                        )),
+                      ),
+                    ],
+                  ),
+                ),
+                if (place.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    place,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.goldLight,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 3),
+                Text(
+                  _grahaNote(houseNum, isCurrentDasha),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _grahaNote(int house, bool isCurrent) {
+    if (isCurrent) return 'Your mahadasha now.';
+    if (house == 0) return 'This graha isn\'t in the chart.';
+    const notes = {
+      1: 'The house of the self, body and first impression.',
+      2: 'Family, savings, speech.',
+      3: 'Siblings, drive, short journeys.',
+      4: 'Home, mother, peace of mind.',
+      5: 'Love, children, creative work.',
+      6: 'Daily work, health, obstacles overcome.',
+      7: 'Partnership, marriage, long contracts.',
+      8: 'Hidden things, inheritance, deep change.',
+      9: 'Teachers, faith, long travel.',
+      10: 'Career, standing, visible work.',
+      11: 'Gains, friends, elder siblings.',
+      12: 'Expenses, rest, distant places.',
+    };
+    return notes[house] ?? '';
+  }
+
 
   Widget _buildChartTab(UserProfile profile, String chartType, String label) {
     int ascIndex;
@@ -1671,5 +2119,182 @@ class _KundliScreenState extends ConsumerState<KundliScreen>
         ),
       ),
     );
+  }
+}
+
+/// North Indian kundli painter: outer square + diagonals + inner
+/// diamond, with a soft red fill in the Lagna triangle (house 1,
+/// top), rashi numbers in each house slot, and planet abbreviations
+/// drawn at the far edge of each triangle/diamond.
+///
+/// All geometry is defined in a 340×340 base coordinate system that
+/// mirrors the artifact's SVG viewBox, then scaled uniformly to the
+/// paint size. Change a position here, not in the layout code.
+class _KundliChartPainter extends CustomPainter {
+  _KundliChartPainter({
+    required this.ascendantRashiIndex,
+    required this.housePlanets,
+  });
+
+  /// 0..11 — index of the rashi in house 1. Drives which number is
+  /// drawn in each house slot (house N = (ascIndex + N - 1) % 12 + 1).
+  final int ascendantRashiIndex;
+
+  /// house (1..12) → list of planet abbreviations ("Su", "Mo", ...)
+  final Map<int, List<ChartPlanet>> housePlanets;
+
+  // Rashi-number anchor positions (from the artifact SVG), in 340 base.
+  static const List<Offset> _rashiPos = [
+    Offset(170, 152), // H1
+    Offset(85, 72),   // H2
+    Offset(70, 90),   // H3
+    Offset(148, 175), // H4
+    Offset(70, 260),  // H5
+    Offset(85, 279),  // H6
+    Offset(170, 198), // H7
+    Offset(255, 279), // H8
+    Offset(270, 260), // H9
+    Offset(192, 175), // H10
+    Offset(270, 90),  // H11
+    Offset(255, 72),  // H12
+  ];
+
+  // Planet anchor positions per house — matches where the artifact
+  // places planet text in each region (far edge of each triangle or
+  // centre of each diamond). Multiple planets stack downward.
+  static const List<Offset> _planetPos = [
+    Offset(170, 42),  // H1 top diamond, upper edge
+    Offset(85, 23),   // H2 upper-left triangle
+    Offset(27, 90),   // H3 left-upper triangle
+    Offset(85, 175),  // H4 left diamond centre
+    Offset(27, 255),  // H5 left-lower triangle
+    Offset(85, 320),  // H6 lower-left triangle
+    Offset(170, 298), // H7 bottom diamond
+    Offset(255, 320), // H8 lower-right triangle
+    Offset(313, 255), // H9 right-lower triangle
+    Offset(255, 175), // H10 right diamond centre
+    Offset(313, 90),  // H11 right-upper triangle
+    Offset(255, 23),  // H12 upper-right triangle
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final scale = s / 340.0;
+
+    // Lagna fill (H1 = top centre diamond upper triangle).
+    final lagna = Path()
+      ..moveTo(0, 0)
+      ..lineTo(340 * scale, 0)
+      ..lineTo(170 * scale, 170 * scale)
+      ..close();
+    canvas.drawPath(
+      lagna,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..color = const Color(0x3DD9472B), // red @ ~24% alpha
+    );
+
+    final stroke = Paint()
+      ..color = AppColors.gold
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Outer square
+    canvas.drawRect(Rect.fromLTWH(0, 0, 340 * scale, 340 * scale), stroke);
+    // Diagonals
+    canvas.drawLine(Offset.zero, Offset(340 * scale, 340 * scale), stroke);
+    canvas.drawLine(Offset(340 * scale, 0), Offset(0, 340 * scale), stroke);
+    // Inner diamond
+    final diamond = Path()
+      ..moveTo(170 * scale, 0)
+      ..lineTo(340 * scale, 170 * scale)
+      ..lineTo(170 * scale, 340 * scale)
+      ..lineTo(0, 170 * scale)
+      ..close();
+    canvas.drawPath(diamond, stroke);
+
+    // "Lagna" label inside H1.
+    _drawText(
+      canvas,
+      'Lagna',
+      Offset(170, 72) * scale,
+      AppColors.goldLight,
+      fontSize: 13 * scale,
+      bold: true,
+    );
+
+    // Rashi numbers in each house (1..12).
+    for (var h = 1; h <= 12; h++) {
+      final rashi = ((ascendantRashiIndex + h - 1) % 12) + 1;
+      _drawText(
+        canvas,
+        '$rashi',
+        _rashiPos[h - 1] * scale,
+        AppColors.textSecondary,
+        fontSize: 12.5 * scale,
+      );
+    }
+
+    // Planets per house, stacked.
+    for (var h = 1; h <= 12; h++) {
+      final list = housePlanets[h] ?? const [];
+      if (list.isEmpty) continue;
+      final base = _planetPos[h - 1] * scale;
+      for (var i = 0; i < list.length; i++) {
+        _drawText(
+          canvas,
+          list[i].abbr,
+          base + Offset(0, 16 * scale * i),
+          AppColors.textPrimary,
+          fontSize: 14 * scale,
+          bold: true,
+        );
+      }
+    }
+  }
+
+  void _drawText(
+    Canvas c,
+    String text,
+    Offset anchor,
+    Color color, {
+    double fontSize = 13,
+    bool bold = false,
+  }) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          color: color,
+          fontSize: fontSize,
+          fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+          height: 1.0,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(c, anchor - Offset(tp.width / 2, tp.height / 2));
+  }
+
+  @override
+  bool shouldRepaint(covariant _KundliChartPainter old) =>
+      old.ascendantRashiIndex != ascendantRashiIndex ||
+      !_mapEq(old.housePlanets, housePlanets);
+
+  static bool _mapEq(
+      Map<int, List<ChartPlanet>> a, Map<int, List<ChartPlanet>> b) {
+    if (a.length != b.length) return false;
+    for (final k in a.keys) {
+      if (!b.containsKey(k)) return false;
+      final la = a[k]!, lb = b[k]!;
+      if (la.length != lb.length) return false;
+      for (var i = 0; i < la.length; i++) {
+        if (la[i].abbr != lb[i].abbr) return false;
+      }
+    }
+    return true;
   }
 }
