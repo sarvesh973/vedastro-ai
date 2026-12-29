@@ -141,7 +141,13 @@ class HomeDailyService {
       final asc = data['ascendant'] as Map<String, dynamic>?;
       final nakshatra = data['birthNakshatra']?.toString() ??
           moon?['nakshatra']?.toString();
-      final rashi = moon?['rashiName']?.toString();
+      // Server returns planetSummary entries as { sign, degree,
+      // nakshatra, house, ... } — the rashi name lives under `sign`,
+      // not `rashiName`. Previously we read rashiName and got null
+      // on every call, so the whole /home/daily chain failed with
+      // "response missing moon.nakshatra/rashi".
+      final rashi =
+          moon?['sign']?.toString() ?? moon?['rashiName']?.toString();
       final lagna = asc?['sign']?.toString() ?? asc?['rashiName']?.toString();
       if (nakshatra == null || rashi == null) {
         lastErrorReason = '/chart response missing moon.nakshatra/rashi';
