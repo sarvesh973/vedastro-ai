@@ -14,6 +14,7 @@ import 'palm_upload_screen.dart';
 import 'chat_screen.dart';
 import 'settings_screen.dart';
 import 'mulank_screen.dart';
+import 'match_screen.dart';
 
 /// Moksha v2 Home — matches the RealHomeTaurus artboard.
 ///
@@ -209,15 +210,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         next = const PalmUploadScreen();
         break;
       case MokshaTab.match:
-        // Match flow isn't built yet — surface that honestly rather
-        // than routing to Settings, which would confuse the user.
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Match comes soon.'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-        return;
+        next = const MatchScreen();
+        break;
     }
     // Sibling tabs replace Home rather than push on top of it so the
     // back stack doesn't grow with each tab swap.

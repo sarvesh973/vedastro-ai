@@ -9,6 +9,7 @@ import '../widgets/moksha_bottom_nav.dart';
 import 'home_screen.dart';
 import 'kundli_screen.dart';
 import 'palm_upload_screen.dart';
+import 'match_screen.dart';
 
 /// Horoscope · Today / Week / Month / Year.
 /// Matches the RealHoroscopeToday artboard: editorial header,
@@ -401,13 +402,8 @@ class _HoroscopeScreenState extends ConsumerState<HoroscopeScreen>
         next = const PalmUploadScreen();
         break;
       case MokshaTab.match:
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Match comes soon.'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-        return;
+        next = const MatchScreen();
+        break;
     }
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => next!));
   }
