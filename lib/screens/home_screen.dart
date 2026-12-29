@@ -70,7 +70,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       final data = await HomeDailyService.fetchToday(profile: profile);
       if (!mounted) return;
-      final prev = await HomeDailyService.readPreviousFromLocal();
+      // Try local SharedPreferences first (zero-cost, no network).
+      // Fall back to the Firestore copy for users on a fresh install
+      // or a new device — the server writes users/{uid}/daily/{date}
+      // every time it generates a reading, so yesterday's payload is
+      // reachable even when local storage is empty. Without this
+      // fallback the "Yesterday we said" card never appears after a
+      // reinstall, since the user has no prior day in local prefs.
+      var prev = await HomeDailyService.readPreviousFromLocal();
+      prev ??= await HomeDailyService.readPreviousFromFirestore();
       if (!mounted) return;
       setState(() {
         _today = data;
