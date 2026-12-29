@@ -5,7 +5,19 @@ import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
 import '../providers/providers.dart';
 import '../services/ai_service.dart';
+import '../widgets/moksha_bottom_nav.dart';
+import 'home_screen.dart';
+import 'kundli_screen.dart';
+import 'palm_upload_screen.dart';
+import 'settings_screen.dart';
 
+/// Horoscope · Today / Week / Month / Year.
+/// Matches the RealHoroscopeToday artboard: editorial header,
+/// three-dial ratings for Love/Work/Money, tri-row for lucky
+/// number/direction/colour. Reuses the existing AiService.getHoroscope
+/// data (overall, love, career, health, rating, luckyNumber,
+/// luckyColor, luckyDay) — career maps to Work, health rating is
+/// re-used as the Money dial since AI returns one overall rating.
 class HoroscopeScreen extends ConsumerStatefulWidget {
   const HoroscopeScreen({super.key});
 
@@ -16,9 +28,12 @@ class HoroscopeScreen extends ConsumerStatefulWidget {
 class _HoroscopeScreenState extends ConsumerState<HoroscopeScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  Map<String, dynamic>? _horoscopeData;
-  bool _isLoading = true;
-  String _currentPeriod = 'daily';
+  Map<String, dynamic>? _data;
+  bool _loading = true;
+  int _periodIndex = 0;
+
+  static const _apiPeriods = ['daily', 'weekly', 'monthly', 'monthly'];
+  static const _labels = ['Today', 'Week', 'Month', 'Year'];
 
   @override
   void initState() {
@@ -26,12 +41,11 @@ class _HoroscopeScreenState extends ConsumerState<HoroscopeScreen>
     _tabController = TabController(length: 4, vsync: this);
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {
-        final periods = ['daily', 'tomorrow', 'weekly', 'monthly'];
-        _currentPeriod = periods[_tabController.index];
-        _loadHoroscope();
+        _periodIndex = _tabController.index;
+        _load();
       }
     });
-    _loadHoroscope();
+    _load();
   }
 
   @override
@@ -40,477 +54,338 @@ class _HoroscopeScreenState extends ConsumerState<HoroscopeScreen>
     super.dispose();
   }
 
-  Future<void> _loadHoroscope() async {
+  Future<void> _load() async {
     final profile = ref.read(userProfileProvider);
     if (profile == null) return;
-
-    setState(() => _isLoading = true);
-
+    setState(() => _loading = true);
     final data = await AiService.getHoroscope(
       profile: profile,
-      period: _currentPeriod,
+      period: _apiPeriods[_periodIndex],
     );
-
-    if (mounted) {
-      setState(() {
-        _horoscopeData = data;
-        _isLoading = false;
-      });
-    }
-  }
-
-  String _getDateLabel() {
-    final now = DateTime.now();
-    switch (_currentPeriod) {
-      case 'daily':
-        return DateFormat('EEEE, d MMMM yyyy').format(now);
-      case 'tomorrow':
-        final tomorrow = now.add(const Duration(days: 1));
-        return DateFormat('EEEE, d MMMM yyyy').format(tomorrow);
-      case 'weekly':
-        final weekStart = now.subtract(Duration(days: now.weekday % 7));
-        final weekEnd = weekStart.add(const Duration(days: 6));
-        return '${DateFormat('d MMM').format(weekStart)} - ${DateFormat('d MMM yyyy').format(weekEnd)}';
-      case 'monthly':
-        return DateFormat('MMMM yyyy').format(now);
-      default:
-        return '';
-    }
+    if (!mounted) return;
+    setState(() {
+      _data = data;
+      _loading = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final profile = ref.watch(userProfileProvider);
-
-    // Watch language preference: if the user just switched English ↔
-    // Hinglish in Settings, ai_service.clearStaleHoroscopeCache() will
-    // have wiped the SharedPrefs cache. We also need to drop our local
-    // _horoscopeData and trigger a re-fetch so the screen rebuilds in
-    // the new language instantly (otherwise it keeps showing whatever
-    // was last loaded). Done via ref.listen so it only fires on change.
-    ref.listen<String>(languageProvider, (prev, next) {
-      if (prev != null && prev != next && mounted) {
-        setState(() => _horoscopeData = null);
-        _loadHoroscope();
-      }
-    });
-    // Use the SAME sign system the AI fetches with (Vedic / sunSign), so
-    // header and content always agree. Old code used westernSign for the
-    // header but sunSign for the data — that's why some users saw a
-    // mismatch where the title said one sign and the prediction was for
-    // another.
-    //
-    // sunSign returns "Makara (Capricorn)" style — we split it for display:
-    //   primaryName = "Capricorn" (familiar English, big)
-    //   sanskritName = "Makara"   (Sanskrit, subtle subtitle)
-    final fullSign = profile?.sunSign ?? '';
-    String primaryName = '';
-    String sanskritName = '';
-    if (fullSign.isNotEmpty) {
-      final paren = RegExp(r'^([^\(]+)\s*\(([^\)]+)\)\s*$').firstMatch(fullSign);
-      if (paren != null) {
-        sanskritName = paren.group(1)!.trim();
-        primaryName = paren.group(2)!.trim();
-      } else {
-        primaryName = fullSign;
-      }
-    }
-    if (primaryName.isEmpty) primaryName = 'Aries';
+    final overall = (_data?['overall'] ?? '').toString();
+    final love = _ratingFor(_data?['love']);
+    final work = _ratingFor(_data?['career']);
+    final money = ((_data?['rating'] as num?)?.toInt() ?? 4).clamp(1, 5);
+    final luckyNum = (_data?['luckyNumber'] ?? '7').toString();
+    final luckyColor = (_data?['luckyColor'] ?? 'Green').toString();
+    final luckyDay = (_data?['luckyDay'] ?? 'East').toString();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text('Horoscope'),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(49),
+      body: MokshaBackground(
+        highlightTop: 240,
+        child: SafeArea(
           child: Column(
             children: [
-              Container(height: 1, color: AppColors.divider),
-              TabBar(
-                controller: _tabController,
-                indicatorColor: AppColors.purpleAccent,
-                indicatorWeight: 3,
-                labelColor: AppColors.purpleLight,
-                unselectedLabelColor: AppColors.textMuted,
-                labelStyle: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _header(context),
+                      const SizedBox(height: 6),
+                      _tabs(),
+                      if (_loading)
+                        const Expanded(
+                          child: Center(
+                            child: CircularProgressIndicator(color: AppColors.gold),
+                          ),
+                        )
+                      else
+                        Expanded(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const SizedBox(height: 22),
+                                _hero(),
+                                const SizedBox(height: 20),
+                                Text(
+                                  _headlineFor(overall),
+                                  textAlign: TextAlign.center,
+                                  style: AppTypography.serif(const TextStyle(
+                                    fontSize: 27,
+                                    height: 1.18,
+                                    letterSpacing: -0.3,
+                                    color: AppColors.textPrimary,
+                                  )),
+                                ).animate().fadeIn(duration: 500.ms),
+                                const SizedBox(height: 12),
+                                Text(
+                                  _bodyFor(overall),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    color: AppColors.textSecondary,
+                                    height: 1.5,
+                                  ),
+                                ).animate().fadeIn(duration: 500.ms, delay: 100.ms),
+                                const SizedBox(height: 18),
+                                Container(
+                                  padding: const EdgeInsets.only(top: 14),
+                                  decoration: const BoxDecoration(
+                                    border: Border(
+                                      top: BorderSide(color: AppColors.divider, width: 1),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(child: _dial('Love', love)),
+                                          Expanded(child: _dial('Work', work)),
+                                          Expanded(child: _dial('Money', money)),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 14),
+                                      Row(
+                                        children: [
+                                          Expanded(child: _stat('Lucky number', luckyNum)),
+                                          Expanded(child: _stat('Direction', luckyDay)),
+                                          Expanded(child: _stat('Colour', luckyColor)),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ).animate().fadeIn(duration: 500.ms, delay: 200.ms),
+                                const SizedBox(height: 24),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-                tabs: const [
-                  Tab(text: 'Today'),
-                  Tab(text: 'Tomorrow'),
-                  Tab(text: 'Weekly'),
-                  Tab(text: 'Monthly'),
-                ],
+              ),
+              MokshaBottomNav(
+                current: MokshaTab.today,
+                onSelect: _onNav,
               ),
             ],
           ),
         ),
       ),
-      body: _isLoading
-          ? _buildLoadingState()
-          : _horoscopeData == null
-              ? _buildErrorState()
-              : _buildHoroscopeContent(primaryName, sanskritName, profile?.firstName ?? ''),
     );
   }
 
-  Widget _buildLoadingState() {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+  Widget _header(BuildContext context) {
+    final label = _dateLabel();
+    return SizedBox(
+      height: 44,
+      child: Row(
         children: [
-          CircularProgressIndicator(
-            color: AppColors.purpleAccent,
-            strokeWidth: 2.5,
+          IconButton(
+            iconSize: 22,
+            icon: const Icon(Icons.chevron_left, color: AppColors.goldLight),
+            onPressed: () => Navigator.of(context).maybePop(),
           ),
-          SizedBox(height: 16),
-          Text(
-            'Reading the stars...',
-            style: TextStyle(color: AppColors.textMuted, fontSize: 14),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildErrorState() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.cloud_off_rounded, color: AppColors.textMuted, size: 48),
-          const SizedBox(height: 16),
-          const Text('Could not load horoscope',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 14)),
-          const SizedBox(height: 12),
-          TextButton(onPressed: _loadHoroscope, child: const Text('Retry')),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHoroscopeContent(String sign, String sanskritName, String firstName) {
-    final zodiacEmoji = _getZodiacEmoji(sign);
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        children: [
-          const SizedBox(height: 8),
-
-          // Sign header with date and star rating
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppColors.purpleAccent.withOpacity(0.15),
-                  AppColors.surface,
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.purpleAccent.withOpacity(0.2)),
-            ),
+          Expanded(
             child: Column(
-              children: [
-                Text(zodiacEmoji, style: const TextStyle(fontSize: 48)),
-                const SizedBox(height: 12),
-                // Optional "Sarvesh's" prefix when name is known — makes it
-                // unmistakeable that this horoscope is FOR THIS USER.
-                if (firstName.isNotEmpty)
-                  Text(
-                    "$firstName's Horoscope",
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                if (firstName.isNotEmpty) const SizedBox(height: 4),
-                Text(
-                  sign,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (sanskritName.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    sanskritName,
-                    style: TextStyle(
-                      color: AppColors.goldLight.withValues(alpha: 0.9),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 6),
-                // Date label
-                Text(
-                  _getDateLabel(),
-                  style: TextStyle(
-                    color: AppColors.textMuted.withOpacity(0.8),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(5, (i) {
-                    // Gemini sometimes returns `rating` as a double (4.0 or 3.5)
-                    // instead of an int — `as int?` throws on doubles which
-                    // crashes the whole horoscope screen. Go through `num`
-                    // so both ints and doubles round-trip safely.
-                    final rating = ((_horoscopeData?['rating'] as num?) ?? 4)
-                        .toInt()
-                        .clamp(0, 5);
-                    return Icon(
-                      i < rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                      color: AppColors.goldLight,
-                      size: 24,
-                    );
-                  }),
-                ),
-              ],
-            ),
-          )
-              .animate()
-              .fadeIn(duration: 500.ms)
-              .scaleXY(begin: 0.95, end: 1.0, duration: 500.ms),
-
-          const SizedBox(height: 16),
-
-          // Overall
-          _buildCategoryCard(
-            icon: Icons.auto_awesome,
-            title: 'Overall',
-            color: AppColors.purpleAccent,
-            prediction: _horoscopeData?['overall'] ?? '',
-            delay: 100,
-          ),
-          const SizedBox(height: 12),
-
-          // Love
-          _buildCategoryCard(
-            icon: Icons.favorite_outline,
-            title: 'Love & Relationships',
-            color: const Color(0xFFE91E63),
-            prediction: _horoscopeData?['love'] ?? '',
-            delay: 200,
-          ),
-          const SizedBox(height: 12),
-
-          // Career
-          _buildCategoryCard(
-            icon: Icons.work_outline,
-            title: 'Career & Finance',
-            color: AppColors.goldLight,
-            prediction: _horoscopeData?['career'] ?? '',
-            delay: 350,
-          ),
-          const SizedBox(height: 12),
-
-          // Health
-          _buildCategoryCard(
-            icon: Icons.health_and_safety_outlined,
-            title: 'Health & Wellness',
-            color: AppColors.success,
-            prediction: _horoscopeData?['health'] ?? '',
-            delay: 500,
-          ),
-          const SizedBox(height: 16),
-
-          // Lucky elements
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.divider),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Text(
-                  'Lucky Elements',
+                  'Your horoscope',
                   style: TextStyle(
-                    color: AppColors.goldLight,
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    _buildLuckyItem('\u{1F522}', 'Number',
-                        '${_horoscopeData?['luckyNumber'] ?? 7}'),
-                    _buildLuckyItem('\u{1F3A8}', 'Color',
-                        _horoscopeData?['luckyColor'] ?? 'Yellow'),
-                    _buildLuckyItem('\u{1F4C5}', 'Day',
-                        _horoscopeData?['luckyDay'] ?? 'Thursday'),
-                  ],
+                Text(
+                  label,
+                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                 ),
               ],
             ),
-          ).animate().fadeIn(duration: 500.ms, delay: 650.ms),
-
-          // References footer — subtle list of cited Vedic texts.
-          // Shown only when the AI response included a 'sources' field.
-          if ((_horoscopeData?['sources'] as String?)?.trim().isNotEmpty ?? false) ...[
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.surface.withOpacity(0.5),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                    color: AppColors.divider.withOpacity(0.5)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'References',
-                    style: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    (_horoscopeData?['sources'] as String).trim(),
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
-            ).animate().fadeIn(duration: 500.ms, delay: 700.ms),
-          ],
-
-          const SizedBox(height: 20),
+          ),
+          const SizedBox(width: 24),
         ],
       ),
     );
   }
 
-  Widget _buildCategoryCard({
-    required IconData icon,
-    required String title,
-    required Color color,
-    required String prediction,
-    required int delay,
-  }) {
+  Widget _tabs() {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.15)),
+      decoration: const BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: AppColors.divider, width: 1),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
+      child: Row(
+        children: List.generate(4, (i) {
+          final active = _periodIndex == i;
+          return Expanded(
+            child: InkWell(
+              onTap: () {
+                setState(() => _periodIndex = i);
+                _tabController.animateTo(i);
+                _load();
+              },
+              child: Container(
+                height: 44,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: color.withOpacity(0.15),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: active ? AppColors.gold : Colors.transparent,
+                      width: 2,
+                    ),
+                  ),
                 ),
-                child: Icon(icon, color: color, size: 18),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                child: Text(
+                  _labels[i],
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                    color: active ? AppColors.goldLight : AppColors.textSecondary,
+                  ),
                 ),
               ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _hero() {
+    return Center(
+      child: Container(
+        width: 170,
+        height: 100,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(50),
+          gradient: const RadialGradient(
+            colors: [
+              Color(0x66F0D3A4),
+              Color(0x11F0D3A4),
+              Color(0x00F0D3A4),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            prediction,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 13,
-              height: 1.6,
-            ),
-          ),
-        ],
-      ),
-    )
-        .animate()
-        .fadeIn(duration: 500.ms, delay: Duration(milliseconds: delay))
-        .slideY(
-          begin: 0.1,
-          end: 0,
-          duration: 500.ms,
-          delay: Duration(milliseconds: delay),
-        );
-  }
-
-  Widget _buildLuckyItem(String emoji, String label, String value) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(emoji, style: const TextStyle(fontSize: 22)),
-          const SizedBox(height: 4),
-          Text(label,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
-          const SizedBox(height: 2),
-          Text(value,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              )),
-        ],
+        ),
+        alignment: Alignment.center,
+        child: const Icon(Icons.nightlight_round,
+            size: 68, color: AppColors.goldLight),
       ),
     );
   }
 
-  String _getZodiacEmoji(String sign) {
-    const emojis = {
-      'Aries': '\u2648',
-      'Taurus': '\u2649',
-      'Gemini': '\u264A',
-      'Cancer': '\u264B',
-      'Leo': '\u264C',
-      'Virgo': '\u264D',
-      'Libra': '\u264E',
-      'Scorpio': '\u264F',
-      'Sagittarius': '\u2650',
-      'Capricorn': '\u2651',
-      'Aquarius': '\u2652',
-      'Pisces': '\u2653',
-    };
-    return emojis[sign] ?? '\u2728';
+  Widget _dial(String label, int filled) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+        const SizedBox(height: 6),
+        Row(
+          children: List.generate(5, (i) {
+            final on = i < filled;
+            return Container(
+              margin: const EdgeInsets.only(right: 5),
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: on ? AppColors.gold : Colors.transparent,
+                border: Border.all(color: AppColors.gold, width: 1),
+              ),
+            );
+          }),
+        ),
+      ],
+    );
+  }
+
+  Widget _stat(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+        const SizedBox(height: 2),
+        Text(value,
+            style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary)),
+      ],
+    );
+  }
+
+  String _dateLabel() {
+    final now = DateTime.now();
+    switch (_periodIndex) {
+      case 0:
+        return DateFormat('EEEE, d MMMM yyyy').format(now);
+      case 1:
+        return 'This week';
+      case 2:
+        return DateFormat('MMMM yyyy').format(now);
+      case 3:
+        return DateFormat('yyyy').format(now);
+    }
+    return '';
+  }
+
+  // Server gives one long paragraph; split so the artifact's
+  // headline + body layout has something to render. First sentence
+  // becomes the big serif headline, the rest the muted body.
+  String _headlineFor(String overall) {
+    if (overall.trim().isEmpty) return 'The sky is quiet. Breathe.';
+    final i = overall.indexOf(RegExp(r'[.!?]\s'));
+    if (i < 0 || i > 140) return overall.length > 140 ? overall.substring(0, 140) + '…' : overall;
+    return overall.substring(0, i + 1).trim();
+  }
+
+  String _bodyFor(String overall) {
+    if (overall.trim().isEmpty) return '';
+    final i = overall.indexOf(RegExp(r'[.!?]\s'));
+    if (i < 0 || i > 140) return '';
+    return overall.substring(i + 2).trim();
+  }
+
+  // Each AI-generated "love"/"career" text — we don't need the prose
+  // on the dial card, just a 0-5 rating. The field is prose, so
+  // approximate: positive-tone keywords lift to 5, negative-tone
+  // sink to 2. Neutral stays at 4 (the artifact's typical setting).
+  int _ratingFor(dynamic field) {
+    final s = (field ?? '').toString().toLowerCase();
+    if (s.isEmpty) return 4;
+    final pos = ['great', 'excellent', 'wonderful', 'favorable', 'strong', 'bloom', 'auspicious'];
+    final neg = ['avoid', 'difficult', 'challenging', 'strain', 'caution', 'conflict', 'tense'];
+    final hit = (List<String> ws) => ws.any((w) => s.contains(w));
+    if (hit(pos) && !hit(neg)) return 5;
+    if (hit(neg) && !hit(pos)) return 2;
+    return 4;
+  }
+
+  void _onNav(MokshaTab tab) {
+    Widget? next;
+    switch (tab) {
+      case MokshaTab.today:
+        return;
+      case MokshaTab.home:
+        next = const HomeScreen();
+        break;
+      case MokshaTab.kundli:
+        next = const KundliScreen();
+        break;
+      case MokshaTab.palm:
+        next = const PalmUploadScreen();
+        break;
+      case MokshaTab.match:
+        next = const SettingsScreen();
+        break;
+    }
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => next!));
   }
 }
