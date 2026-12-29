@@ -221,15 +221,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ).animate().fadeIn(duration: 500.ms, delay: 450.ms),
                         ],
 
-                        if (_today?.mulankToday.isNotEmpty == true) ...[
+                        if (profile != null) ...[
                           const SizedBox(height: 14),
+                          // Server's `mulankToday` is a SHORT LABEL
+                          // string like "Supportive day ahead" (the
+                          // engine returns it as a 28-char max text,
+                          // not a digit). The digit itself is the
+                          // user's birth-day mulank — reduce the DOB's
+                          // day of month to a 1–9 single digit here.
+                          // Previously `mulank` was passed the label
+                          // string, so _toDevanagari saw letters and
+                          // rendered them vertically at 40pt serif
+                          // inside the 44-wide numeral slot.
                           _MulankRow(
-                            mulank: _today!.mulankToday,
-                            // We don't surface a Mulank blurb directly
-                            // in /home/daily yet — the card title is
-                            // enough on home; the full read lives on
-                            // the Mulank screen.
-                            label: _mulankLabelFor(_today!.mulankToday),
+                            mulank: _mulankDigitFromDob(profile.dateOfBirth),
+                            label: _today?.mulankToday.isNotEmpty == true
+                                ? _today!.mulankToday
+                                : _mulankLabelFor(
+                                    _mulankDigitFromDob(profile.dateOfBirth)),
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute(builder: (_) => const MulankScreen()),
                             ),
@@ -312,6 +321,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (h < 12) return 'Good morning';
     if (h < 17) return 'Good afternoon';
     return 'Good evening';
+  }
+
+  /// Ank Jyotish birth-number: sum the digits of the DOB's day of
+  /// month and reduce to a single digit 1–9. 29 → 2+9=11 → 1+1=2;
+  /// 5 → 5. Returns "" when DOB is missing so the card is hidden.
+  String _mulankDigitFromDob(DateTime? dob) {
+    if (dob == null) return '';
+    int n = dob.day;
+    while (n > 9) {
+      var s = 0;
+      while (n > 0) { s += n % 10; n ~/= 10; }
+      n = s;
+    }
+    return n.toString();
   }
 
   String _mulankLabelFor(String n) {
