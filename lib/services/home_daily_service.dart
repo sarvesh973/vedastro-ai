@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -66,11 +67,20 @@ class HomeDailyService {
         '${ist.day.toString().padLeft(2, '0')}';
   }
 
+  /// Last detailed failure reason from the most recent fetchToday /
+  /// _getNatal call. UI reads it to replace a generic "Couldn't read
+  /// your chart" with a specific message (auth, 400, timeout, ...).
+  /// Null when the last attempt succeeded or has not run yet.
+  static String? lastErrorReason;
+
   /// Get the user's natal basics, calling /chart only on first use or
   /// when the saved profile birth data has changed.
   static Future<Map<String, String>?> _getNatal(UserProfile profile) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return null;
+    if (uid == null) {
+      lastErrorReason = 'Not signed in';
+      return null;
+    }
     final key = '$_natalPrefix$uid';
     final prefs = await SharedPreferences.getInstance();
     final cached = prefs.getString(key);
@@ -112,7 +122,12 @@ class HomeDailyService {
                 ...AiService.coordsOf(profile),
               }))
           .timeout(const Duration(seconds: 60));
-      if (resp.statusCode != 200) return null;
+      if (resp.statusCode != 200) {
+        lastErrorReason =
+            '/chart returned HTTP ${resp.statusCode}'
+            '${resp.body.isNotEmpty ? ' — ${_shortErr(resp.body)}' : ''}';
+        return null;
+      }
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       final moon =
           (data['planets'] as Map?)?['Moon'] as Map<String, dynamic>?;
@@ -121,7 +136,10 @@ class HomeDailyService {
           moon?['nakshatra']?.toString();
       final rashi = moon?['rashiName']?.toString();
       final lagna = asc?['sign']?.toString() ?? asc?['rashiName']?.toString();
-      if (nakshatra == null || rashi == null) return null;
+      if (nakshatra == null || rashi == null) {
+        lastErrorReason = '/chart response missing moon.nakshatra/rashi';
+        return null;
+      }
       final natal = {
         'birthNakshatra': nakshatra,
         'birthRashi': rashi,
@@ -130,9 +148,24 @@ class HomeDailyService {
       };
       await prefs.setString(key, jsonEncode(natal));
       return natal;
-    } catch (_) {
+    } on TimeoutException {
+      lastErrorReason = '/chart timed out after 60s (server waking up)';
+      return null;
+    } catch (e) {
+      lastErrorReason = '/chart error: ${e.toString().split('\n').first}';
       return null;
     }
+  }
+
+  /// Trim a server error body down to something readable in a UI
+  /// snackbar — strip JSON wrapping and cap at 120 chars.
+  static String _shortErr(String body) {
+    String s = body.trim();
+    try {
+      final j = jsonDecode(s);
+      if (j is Map && j['error'] != null) s = j['error'].toString();
+    } catch (_) {}
+    return s.length > 120 ? '${s.substring(0, 117)}…' : s;
   }
 
   /// Fetch (or return cached) today's home-daily payload.
@@ -143,7 +176,10 @@ class HomeDailyService {
     bool force = false,
   }) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return null;
+    if (uid == null) {
+      lastErrorReason = 'Not signed in';
+      return null;
+    }
     final date = currentIstDate();
     final cacheKey = '$_payloadPrefix${uid}_$date';
     final prefs = await SharedPreferences.getInstance();
@@ -152,14 +188,16 @@ class HomeDailyService {
       final cached = prefs.getString(cacheKey);
       if (cached != null) {
         try {
-          return HomeDaily(
+          final result = HomeDaily(
               jsonDecode(cached) as Map<String, dynamic>, date);
+          lastErrorReason = null;
+          return result;
         } catch (_) {}
       }
     }
 
     final natal = await _getNatal(profile);
-    if (natal == null) return null;
+    if (natal == null) return null; // _getNatal already set lastErrorReason
 
     try {
       final url =
@@ -181,11 +219,21 @@ class HomeDailyService {
                 if (force) 'force': true,
               }))
           .timeout(const Duration(seconds: 60));
-      if (resp.statusCode != 200) return null;
+      if (resp.statusCode != 200) {
+        lastErrorReason =
+            '/home/daily returned HTTP ${resp.statusCode}'
+            '${resp.body.isNotEmpty ? ' — ${_shortErr(resp.body)}' : ''}';
+        return null;
+      }
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       await prefs.setString(cacheKey, jsonEncode(data));
+      lastErrorReason = null;
       return HomeDaily(data, date);
-    } catch (_) {
+    } on TimeoutException {
+      lastErrorReason = '/home/daily timed out after 60s (server waking up)';
+      return null;
+    } catch (e) {
+      lastErrorReason = '/home/daily error: ${e.toString().split('\n').first}';
       return null;
     }
   }

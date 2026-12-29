@@ -111,17 +111,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         highlightTop: 170,
         child: Stack(
           children: [
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
+            // Subtle moon backdrop — top-right corner, low opacity,
+            // with a maroon scrim on top so the serif headline and
+            // Ask Moksha card still read cleanly. Previously filled
+            // the whole upper half at 0.42 which drowned the text.
+            Positioned(
+              top: -40,
+              right: -60,
               child: IgnorePointer(
-                child: SafeArtifactImage(
-                  ArtifactImages.homeBackground,
-                  height: 340,
-                  fit: BoxFit.cover,
-                  opacity: 0.42,
-                  semanticLabel: '',
+                child: Opacity(
+                  opacity: 0.18,
+                  child: SafeArtifactImage(
+                    ArtifactImages.homeBackground,
+                    height: 320,
+                    width: 320,
+                    fit: BoxFit.cover,
+                    semanticLabel: '',
+                  ),
+                ),
+              ),
+            ),
+            // Scrim fading the moon out below the headline area so
+            // nothing visually competes with the Ask Moksha card.
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x00180C16),
+                        Color(0x66180C16),
+                        Color(0xFF180C16),
+                      ],
+                      stops: [0.0, 0.35, 0.55],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -183,7 +209,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         else if (_loading)
                           const _ReadingLoading()
                         else if (_lastFetchOk == false)
-                          _ReadingError(onRetry: _loadDaily),
+                          _ReadingError(
+                            onRetry: _loadDaily,
+                            reason: HomeDailyService.lastErrorReason,
+                          ),
 
                         if (_yesterday != null) ...[
                           const SizedBox(height: 22),
@@ -386,51 +415,60 @@ class _ReadingLoading extends StatelessWidget {
 /// re-runs the fetch, but a visible Retry button avoids the user
 /// wondering whether the app is just empty.
 class _ReadingError extends StatelessWidget {
-  const _ReadingError({required this.onRetry});
+  const _ReadingError({required this.onRetry, this.reason});
   final VoidCallback onRetry;
+  final String? reason;
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.divider, width: 1),
-        ),
-        child: Column(
-          children: [
-            const _Mandala(size: 100),
-            const SizedBox(height: 14),
-            const Text(
-              "Couldn't read your chart",
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
+  Widget build(BuildContext context) {
+    // Prefer the specific reason HomeDailyService captured. Fall
+    // back to the generic copy only when nothing specific is known.
+    final hasReason = reason != null && reason!.isNotEmpty;
+    final body = hasReason
+        ? reason!
+        : 'The server may be waking up. Try again in a moment.';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.divider, width: 1),
+      ),
+      child: Column(
+        children: [
+          const _Mandala(size: 100),
+          const SizedBox(height: 14),
+          const Text(
+            "Couldn't read your chart",
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
             ),
-            const SizedBox(height: 4),
-            const Text(
-              'The server may be waking up. Try again in a moment.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 40,
-              child: OutlinedButton(
-                onPressed: onRetry,
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  side: const BorderSide(color: AppColors.gold),
-                  foregroundColor: AppColors.goldLight,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 40,
+            child: OutlinedButton(
+              onPressed: onRetry,
+              style: OutlinedButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Text('Try again'),
+                side: const BorderSide(color: AppColors.gold),
+                foregroundColor: AppColors.goldLight,
               ),
+              child: const Text('Try again'),
             ),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _TopBar extends StatelessWidget {
