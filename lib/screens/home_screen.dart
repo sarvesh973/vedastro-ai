@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 
 import '../providers/providers.dart';
 import '../services/home_daily_service.dart';
-import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/moksha_bottom_nav.dart';
 import 'first_insight_screen.dart';
@@ -14,6 +13,7 @@ import 'horoscope_screen.dart';
 import 'palm_upload_screen.dart';
 import 'chat_screen.dart';
 import 'settings_screen.dart';
+import 'mulank_screen.dart';
 
 /// Moksha v2 Home — matches the RealHomeTaurus artboard.
 ///
@@ -171,7 +171,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             // enough on home; the full read lives on
                             // the Mulank screen.
                             label: _mulankLabelFor(_today!.mulankToday),
-                            onTap: () {},
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const MulankScreen()),
+                            ),
                           ).animate().fadeIn(duration: 500.ms, delay: 550.ms),
                         ],
 
@@ -207,12 +209,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         next = const PalmUploadScreen();
         break;
       case MokshaTab.match:
-        // Match screen isn't ported yet — settings is the least
-        // surprising fallback until it's built.
-        next = const SettingsScreen();
-        break;
+        // Match flow isn't built yet — surface that honestly rather
+        // than routing to Settings, which would confuse the user.
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Match comes soon.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+        return;
     }
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => next!));
+    // Sibling tabs replace Home rather than push on top of it so the
+    // back stack doesn't grow with each tab swap.
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => next!),
+    );
   }
 
   String _pickYesterdayLine(Map<String, dynamic> prev) {

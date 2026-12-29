@@ -9,7 +9,6 @@ import '../widgets/moksha_bottom_nav.dart';
 import 'home_screen.dart';
 import 'kundli_screen.dart';
 import 'palm_upload_screen.dart';
-import 'settings_screen.dart';
 
 /// Horoscope · Today / Week / Month / Year.
 /// Matches the RealHoroscopeToday artboard: editorial header,
@@ -186,7 +185,19 @@ class _HoroscopeScreenState extends ConsumerState<HoroscopeScreen>
           IconButton(
             iconSize: 22,
             icon: const Icon(Icons.chevron_left, color: AppColors.goldLight),
-            onPressed: () => Navigator.of(context).maybePop(),
+            // If Horoscope was pushed on top of Home, pop back to it;
+            // if it replaced Home (tab-switched here), push a fresh
+            // Home so the back arrow always gets the user there.
+            onPressed: () {
+              final nav = Navigator.of(context);
+              if (nav.canPop()) {
+                nav.pop();
+              } else {
+                nav.pushReplacement(
+                  MaterialPageRoute(builder: (_) => const HomeScreen()),
+                );
+              }
+            },
           ),
           Expanded(
             child: Column(
@@ -374,6 +385,13 @@ class _HoroscopeScreenState extends ConsumerState<HoroscopeScreen>
       case MokshaTab.today:
         return;
       case MokshaTab.home:
+        // If Home is right under us on the stack, just pop back to
+        // it. Only push a fresh Home as a last resort.
+        final nav = Navigator.of(context);
+        if (nav.canPop()) {
+          nav.pop();
+          return;
+        }
         next = const HomeScreen();
         break;
       case MokshaTab.kundli:
@@ -383,8 +401,13 @@ class _HoroscopeScreenState extends ConsumerState<HoroscopeScreen>
         next = const PalmUploadScreen();
         break;
       case MokshaTab.match:
-        next = const SettingsScreen();
-        break;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Match comes soon.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+        return;
     }
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => next!));
   }
