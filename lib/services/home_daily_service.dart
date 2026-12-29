@@ -101,7 +101,7 @@ class HomeDailyService {
                 'birthTime': profile.timeOfBirth ?? '',
                 ...AiService.coordsOf(profile),
               }))
-          .timeout(const Duration(seconds: 30));
+          .timeout(const Duration(seconds: 60));
       if (resp.statusCode != 200) return null;
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       final moon =
@@ -170,7 +170,7 @@ class HomeDailyService {
                 ...AiService.coordsOf(profile),
                 if (force) 'force': true,
               }))
-          .timeout(const Duration(seconds: 25));
+          .timeout(const Duration(seconds: 60));
       if (resp.statusCode != 200) return null;
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       await prefs.setString(cacheKey, jsonEncode(data));

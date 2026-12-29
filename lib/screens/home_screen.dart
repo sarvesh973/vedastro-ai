@@ -45,6 +45,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   // gap}, not a full HomeDaily, so keep it in its map shape.
   Map<String, dynamic>? _yesterday;
   bool _loading = false;
+  // null = never attempted; true = last fetch succeeded or is in
+  // flight; false = last fetch returned no payload (server cold-
+  // start, auth lost, missing birth time, etc). Drives the empty-
+  // state copy below the Ask Moksha card.
+  bool? _lastFetchOk;
 
   @override
   void initState() {
@@ -67,9 +72,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       setState(() {
         _today = data;
         _yesterday = prev;
+        _lastFetchOk = data != null;
       });
     } catch (_) {
-      // Silent — the card just doesn't show.
+      if (mounted) setState(() => _lastFetchOk = false);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -154,7 +160,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         if (_today != null)
                           _LinesList(lines: _today!.lines)
                               .animate()
-                              .fadeIn(duration: 500.ms, delay: 350.ms),
+                              .fadeIn(duration: 500.ms, delay: 350.ms)
+                        else if (_loading)
+                          const _ReadingLoading()
+                        else if (_lastFetchOk == false)
+                          _ReadingError(onRetry: _loadDaily),
 
                         if (_yesterday != null) ...[
                           const SizedBox(height: 22),
@@ -271,6 +281,83 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 }
 
 // ─── Pieces ────────────────────────────────────────────────────
+
+/// Empty state while the first /home/daily call is in flight — the
+/// Render backend cold-starts in ~30-60s after an idle window, so a
+/// fresh launch can take a real beat before the three lines appear.
+class _ReadingLoading extends StatelessWidget {
+  const _ReadingLoading();
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        alignment: Alignment.center,
+        child: Column(
+          children: const [
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2, color: AppColors.gold),
+            ),
+            SizedBox(height: 10),
+            Text(
+              'Reading your chart for today…',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+      );
+}
+
+/// Shown when /home/daily returned null — most commonly a Render
+/// cold-start timeout or a missing birth time. Pull-to-refresh also
+/// re-runs the fetch, but a visible Retry button avoids the user
+/// wondering whether the app is just empty.
+class _ReadingError extends StatelessWidget {
+  const _ReadingError({required this.onRetry});
+  final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.divider, width: 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              "Couldn't read your chart",
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'The server may be waking up. Try again in a moment.',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 40,
+              child: OutlinedButton(
+                onPressed: onRetry,
+                style: OutlinedButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  side: const BorderSide(color: AppColors.gold),
+                  foregroundColor: AppColors.goldLight,
+                ),
+                child: const Text('Try again'),
+              ),
+            ),
+          ],
+        ),
+      );
+}
 
 class _TopBar extends StatelessWidget {
   const _TopBar({
