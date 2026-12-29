@@ -11,9 +11,12 @@ import '../services/storage_service.dart';
 import '../services/analytics_service.dart';
 import '../services/palm_quality.dart';
 import 'dart:ui';
-import '../widgets/palm_guide_overlay.dart';
+import '../widgets/moksha_bottom_nav.dart';
 import 'palm_result_screen.dart';
 import 'paywall_screen.dart';
+import 'home_screen.dart';
+import 'kundli_screen.dart';
+import 'horoscope_screen.dart';
 
 class PalmUploadScreen extends ConsumerStatefulWidget {
   const PalmUploadScreen({super.key});
@@ -178,39 +181,68 @@ class _PalmUploadScreenState extends ConsumerState<PalmUploadScreen>
   /// rejects a photo. No "upload anyway" escape hatch — the palm
   /// reading is only as good as the photo, and shipping a bad one
   /// just burns quota and trust.
+  /// Rejected-photo warning. Rewritten to match RealPalmBlurry's
+  /// softer voice — serif headline, one-line body, single "Take it
+  /// again" CTA. The copy-for-reason lookup still drives the
+  /// headline/body so blur / dark / no-hand each get their own text.
   Future<void> _showQualityWarning(String reason) async {
     final c = PalmQuality.copyFor(reason);
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Dialog(
         backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          c.title,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        content: Text(
-          c.body,
-          style: TextStyle(
-            color: AppColors.textSecondary.withOpacity(0.95),
-            height: 1.4,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(
-              c.cta,
-              style: const TextStyle(
-                color: AppColors.gold,
-                fontWeight: FontWeight.w700,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                c.title,
+                textAlign: TextAlign.center,
+                style: AppTypography.serif(const TextStyle(
+                  fontSize: 24,
+                  height: 1.18,
+                  letterSpacing: -0.3,
+                  color: AppColors.textPrimary,
+                )),
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                c.body,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 14,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.gold,
+                    foregroundColor: AppColors.onGold,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    c.cta,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -416,20 +448,89 @@ class _PalmUploadScreenState extends ConsumerState<PalmUploadScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text('Palm Reading'),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: AppColors.divider),
+      body: MokshaBackground(
+        highlightTop: 300,
+        child: SafeArea(
+          child: Column(
+            children: [
+              _buildHeader(context),
+              Expanded(
+                child: _isAnalyzing ? _buildScannerView() : _buildUploadUI(),
+              ),
+              MokshaBottomNav(
+                current: MokshaTab.palm,
+                onSelect: _onNav,
+              ),
+            ],
+          ),
         ),
       ),
-      body: _isAnalyzing ? _buildScannerView() : _buildUploadUI(),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+      child: Row(
+        children: [
+          IconButton(
+            iconSize: 22,
+            icon: const Icon(Icons.chevron_left, color: AppColors.goldLight),
+            onPressed: () {
+              final nav = Navigator.of(context);
+              if (nav.canPop()) {
+                nav.pop();
+              } else {
+                nav.pushReplacement(
+                  MaterialPageRoute(builder: (_) => const HomeScreen()),
+                );
+              }
+            },
+          ),
+          const Expanded(
+            child: Text(
+              'Palm reading',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+          ),
+          const SizedBox(width: 44),
+        ],
+      ),
+    );
+  }
+
+  void _onNav(MokshaTab tab) {
+    if (tab == MokshaTab.palm) return;
+    Widget? next;
+    switch (tab) {
+      case MokshaTab.home:
+        final nav = Navigator.of(context);
+        if (nav.canPop()) {
+          nav.pop();
+          return;
+        }
+        next = const HomeScreen();
+        break;
+      case MokshaTab.kundli:
+        next = const KundliScreen();
+        break;
+      case MokshaTab.today:
+        next = const HoroscopeScreen();
+        break;
+      case MokshaTab.match:
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Match comes soon.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+        return;
+      case MokshaTab.palm:
+        return;
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => next!),
     );
   }
 
@@ -911,170 +1012,263 @@ class _PalmUploadScreenState extends ConsumerState<PalmUploadScreen>
   // ═══════════════════════════════════════════
 
   Widget _buildUploadUI() {
-    // Scrollable, but still able to use Spacer.
-    //
-    // This Column fills the screen with two Spacers and no scroll view, so
-    // any content added to it eats the Spacers' slack and then overflows -
-    // and an overflowing Column CLIPS its tail, leaving the camera and
-    // gallery buttons invisible and untappable. Adding the hand selector
-    // did exactly that on shorter screens.
-    //
-    // LayoutBuilder + a minHeight equal to the viewport + IntrinsicHeight is
-    // the standard fix: the Spacers still distribute slack when there is
-    // room, and the whole thing scrolls when there is not, instead of
-    // silently swallowing the buttons.
+    // RealPalmCamera layout: serif title + subtitle, 420-tall framed
+    // viewfinder with corner brackets in gold (CustomPaint since the
+    // artifact uses an SVG), three tip rows beneath, and a round
+    // shutter button pinned to the bottom. The hand toggle is kept
+    // above the shutter because the reading differs per hand — it
+    // isn't in the artifact but removing it would change the result,
+    // not just the look.
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: constraints.maxHeight),
           child: IntrinsicHeight(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
                 children: [
-          const SizedBox(height: 16),
+                  const SizedBox(height: 6),
+                  // Title + subtitle
+                  Text(
+                    'Show us your right palm',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.serif(const TextStyle(
+                      fontSize: 28,
+                      height: 1.14,
+                      letterSpacing: -0.4,
+                      color: AppColors.textPrimary,
+                    )),
+                  ).animate().fadeIn(duration: 500.ms),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Hold it flat inside the frame',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
+                  ).animate().fadeIn(duration: 500.ms, delay: 100.ms),
 
-          // Info banner
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.purpleAccent.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.purpleAccent.withOpacity(0.2)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.auto_awesome, color: AppColors.purpleLight, size: 18),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Based on Samudrik Shastra - ancient palm analysis',
-                    style: TextStyle(
-                      color: AppColors.purpleLight.withOpacity(0.9),
+                  const SizedBox(height: 20),
+
+                  // Viewfinder frame — fixed height matching artboard
+                  _PalmViewfinder(imagePath: _capturedImagePath)
+                      .animate()
+                      .fadeIn(duration: 500.ms, delay: 150.ms),
+
+                  const SizedBox(height: 20),
+
+                  // Three tip row
+                  const _TipRow()
+                      .animate()
+                      .fadeIn(duration: 500.ms, delay: 250.ms),
+
+                  const Spacer(),
+
+                  _handSelector().animate().fadeIn(duration: 500.ms, delay: 350.ms),
+                  const SizedBox(height: 14),
+
+                  // Shutter button — 72px circle, gold ring + light-gold
+                  // fill, matches the artifact's camera-style CTA.
+                  Center(
+                    child: _ShutterButton(
+                      onTap: () => _pickImage(ImageSource.camera),
+                    ),
+                  ).animate().fadeIn(duration: 500.ms, delay: 400.ms),
+                  const SizedBox(height: 12),
+
+                  // Gallery fallback — the artifact assumes camera only;
+                  // keeping gallery as an understated text link so the
+                  // layout still reads as photo-first.
+                  TextButton(
+                    onPressed: () => _pickImage(ImageSource.gallery),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.goldLight,
+                    ),
+                    child: const Text(
+                      'Or pick from gallery',
+                      style: TextStyle(fontSize: 14),
+                    ),
+                  ).animate().fadeIn(duration: 500.ms, delay: 500.ms),
+
+                  const SizedBox(height: 6),
+
+                  // Readings-left footer
+                  Text(
+                    StorageService.isPremium
+                        ? 'Unlimited palm readings'
+                        : '${StorageService.freePalmLimit - StorageService.palmReadingsUsed} free readings left',
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
                       fontSize: 12,
                     ),
-                  ),
-                ),
-              ],
-            ),
-          )
-              .animate()
-              .fadeIn(duration: 500.ms),
+                  ).animate().fadeIn(duration: 500.ms, delay: 600.ms),
 
-          const Spacer(flex: 1),
-
-          // Palm guide
-          const PalmGuideOverlay()
-              .animate()
-              .fadeIn(duration: 600.ms, delay: 100.ms)
-              .scaleXY(begin: 0.9, end: 1.0, duration: 600.ms, delay: 100.ms),
-
-          const SizedBox(height: 28),
-
-          // Instructions
-          Text(
-            'Place your palm clearly',
-            style: Theme.of(context).textTheme.titleLarge,
-          )
-              .animate()
-              .fadeIn(duration: 500.ms, delay: 200.ms),
-
-          const SizedBox(height: 8),
-
-          Text(
-            'Keep palm open and well-lit',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textMuted,
-                  height: 1.5,
-                ),
-          )
-              .animate()
-              .fadeIn(duration: 500.ms, delay: 300.ms),
-
-          const Spacer(flex: 1),
-
-          // Which hand. Classical palmistry reads the two differently, so
-          // this genuinely changes the reading rather than being a label.
-          _handSelector(),
-          const SizedBox(height: 10),
-
-          // Camera button (primary)
-          SizedBox(
-            width: double.infinity,
-            height: 56,
-            child: ElevatedButton.icon(
-              onPressed: () => _pickImage(ImageSource.camera),
-              icon: const Icon(Icons.camera_alt_rounded, size: 22),
-              label: const Text(
-                'Take Photo',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.purpleAccent,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                elevation: 0,
-              ),
-            ),
-          )
-              .animate()
-              .fadeIn(duration: 500.ms, delay: 400.ms)
-              .slideY(begin: 0.2, end: 0, duration: 500.ms, delay: 400.ms),
-
-          const SizedBox(height: 12),
-
-          // Gallery button (secondary)
-          SizedBox(
-            width: double.infinity,
-            height: 56,
-            child: OutlinedButton.icon(
-              onPressed: () => _pickImage(ImageSource.gallery),
-              icon: const Icon(Icons.photo_library_outlined, size: 20),
-              label: const Text(
-                'Choose from Gallery',
-                style: TextStyle(fontSize: 15),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.textPrimary,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                side: BorderSide(
-                  color: AppColors.purpleAccent.withOpacity(0.4),
-                  width: 1.5,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ),
-          )
-              .animate()
-              .fadeIn(duration: 500.ms, delay: 500.ms)
-              .slideY(begin: 0.2, end: 0, duration: 500.ms, delay: 500.ms),
-
-          const SizedBox(height: 16),
-
-          // Free readings counter
-          Text(
-            StorageService.isPremium
-                ? 'Unlimited palm readings'
-                : '${StorageService.freePalmLimit - StorageService.palmReadingsUsed} free readings left',
-            style: TextStyle(
-              color: AppColors.textMuted.withOpacity(0.6),
-              fontSize: 12,
-            ),
-          )
-              .animate()
-              .fadeIn(duration: 500.ms, delay: 600.ms),
-
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 14),
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// RealPalmCamera viewfinder — a 342×420 (max) rounded rectangle with
+/// four L-shaped gold brackets. If a palm image has been picked it
+/// shows that image fit-contain inside; otherwise the frame stays
+/// empty and the gold brackets guide the user.
+class _PalmViewfinder extends StatelessWidget {
+  const _PalmViewfinder({required this.imagePath});
+  final String? imagePath;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 420,
+      constraints: const BoxConstraints(maxWidth: 342),
+      decoration: BoxDecoration(
+        color: AppColors.maroon,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.divider, width: 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (imagePath != null)
+            Opacity(
+              opacity: 0.95,
+              child: Image.file(File(imagePath!), fit: BoxFit.contain),
+            ),
+          CustomPaint(painter: _CornerBracketsPainter()),
+        ],
+      ),
+    );
+  }
+}
+
+class _CornerBracketsPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.gold
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    const inset = 34.0;
+    const arm = 28.0;
+    const radius = 14.0;
+    final w = size.width;
+    final h = size.height;
+
+    void drawCorner(double x, double y, int c) {
+      final path = Path();
+      switch (c) {
+        case 0: // top-left
+          path.moveTo(x, y + arm);
+          path.lineTo(x, y + radius);
+          path.quadraticBezierTo(x, y, x + radius, y);
+          path.lineTo(x + arm, y);
+          break;
+        case 1: // top-right
+          path.moveTo(x - arm, y);
+          path.lineTo(x - radius, y);
+          path.quadraticBezierTo(x, y, x, y + radius);
+          path.lineTo(x, y + arm);
+          break;
+        case 2: // bottom-right
+          path.moveTo(x, y - arm);
+          path.lineTo(x, y - radius);
+          path.quadraticBezierTo(x, y, x - radius, y);
+          path.lineTo(x - arm, y);
+          break;
+        case 3: // bottom-left
+          path.moveTo(x + arm, y);
+          path.lineTo(x + radius, y);
+          path.quadraticBezierTo(x, y, x, y - radius);
+          path.lineTo(x, y - arm);
+          break;
+      }
+      canvas.drawPath(path, paint);
+    }
+
+    drawCorner(inset, inset, 0);
+    drawCorner(w - inset, inset, 1);
+    drawCorner(w - inset, h - inset, 2);
+    drawCorner(inset, h - inset, 3);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CornerBracketsPainter oldDelegate) => false;
+}
+
+/// Three-column tip row matching the artifact's Daylight / Fingers /
+/// Fill-frame guidance. Icons are the closest Material counterparts
+/// to the artifact's SVGs.
+class _TipRow extends StatelessWidget {
+  const _TipRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: const [
+        Expanded(child: _Tip(icon: Icons.wb_sunny_outlined, label: 'Daylight is best')),
+        Expanded(child: _Tip(icon: Icons.back_hand_outlined, label: 'Fingers together')),
+        Expanded(child: _Tip(icon: Icons.crop_free, label: 'Fill the frame')),
+      ],
+    );
+  }
+}
+
+class _Tip extends StatelessWidget {
+  const _Tip({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Icon(icon, color: AppColors.gold, size: 22),
+        const SizedBox(height: 6),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 13,
+            height: 1.35,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// RealPalmCamera shutter — 72px circle, gold stroke outer ring, light-
+/// gold inner disc. Taps open the camera.
+class _ShutterButton extends StatelessWidget {
+  const _ShutterButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(36),
+      child: Container(
+        width: 72,
+        height: 72,
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.gold, width: 3),
+        ),
+        child: const DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.goldLight,
           ),
         ),
       ),
