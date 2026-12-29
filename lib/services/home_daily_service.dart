@@ -119,6 +119,13 @@ class HomeDailyService {
                     ? '12:00'
                     : profile.timeOfBirth!.trim(),
                 'timeApprox': (profile.timeOfBirth?.trim().isEmpty ?? true),
+                // /chart requires lat+lon OR place. coordsOf only sends
+                // lat+lon when the profile has them cached (new
+                // profiles picked from the geo autocomplete do; older
+                // profiles don't). Always include place as the
+                // fallback so the server can geocode on its side
+                // rather than returning 400.
+                'place': profile.placeOfBirth,
                 ...AiService.coordsOf(profile),
               }))
           .timeout(const Duration(seconds: 60));
